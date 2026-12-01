@@ -1,0 +1,64 @@
+/* ===== the editable Preview (ProseMirror) ===== */
+.sb-editor{position:relative}
+.sb-editor .ProseMirror{outline:0;min-height:60vh;padding-bottom:30vh;font-size:15px;line-height:1.65;color:var(--ink);caret-color:var(--ink)}
+.ProseMirror p{margin:0 0 10px}
+.ProseMirror h1{font-size:28px;line-height:1.25;margin:26px 0 12px;font-weight:700}.ProseMirror h2{font-size:22px;line-height:1.3;margin:24px 0 10px;font-weight:700;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.ProseMirror h3{font-size:17px;margin:20px 0 8px;font-weight:700}.ProseMirror h4,.ProseMirror h5,.ProseMirror h6{font-size:14px;margin:16px 0 6px;font-weight:700;color:var(--ink2)}
+.ProseMirror > :first-child{margin-top:0}
+.ProseMirror ul,.ProseMirror ol{margin:0 0 10px;padding-left:26px}
+.ProseMirror li{margin:2px 0}.ProseMirror li .li-body > p{margin:0 0 4px}.ProseMirror li .li-body > :last-child{margin-bottom:0}
+.ProseMirror li.task{list-style:none;position:relative}
+.ProseMirror li.task > input[type=checkbox]{position:absolute;left:-23px;top:.42em;margin:0;width:15px;height:15px;cursor:pointer;accent-color:var(--accent)}
+.ProseMirror li.task.done > .li-body{color:var(--muted);text-decoration:line-through}
+.ProseMirror blockquote{margin:0 0 12px;padding:2px 16px;border-left:4px solid var(--line2);color:var(--ink2)}
+.ProseMirror pre{margin:0 0 12px;padding:12px 14px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);overflow:auto;font:12.5px/1.55 var(--mono)}
+.ProseMirror pre code{background:none;padding:0;font:inherit}
+.ProseMirror code{font:.9em var(--mono);background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+.ProseMirror hr{border:0;border-top:2px solid var(--line);margin:22px 0}
+.ProseMirror a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.ProseMirror img{max-width:100%;border-radius:6px}
+.ProseMirror .empty-line::before{content:attr(data-placeholder);color:var(--muted);opacity:.7;float:left;height:0;pointer-events:none}
+.ProseMirror .ProseMirror-selectednode{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.ProseMirror-gapcursor:after{border-top-color:var(--ink)}
+/* references, status */
+.ProseMirror .ref{display:inline-block;font:600 .8em/1.55 var(--mono);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:6px;padding:0 6px;color:var(--accent-ink);cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:baseline}
+.ProseMirror .ref.broken{border-style:dashed;color:var(--danger);background:none}.ProseMirror .ref.deleted{text-decoration:line-through;opacity:.65}
+.ProseMirror .html-block{margin:10px 0;padding:5px 11px;border:1px dashed var(--line2);border-radius:7px;opacity:.75;cursor:default}
+.ProseMirror .html-block code{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;background:none;padding:0}
+/* tables */
+.ProseMirror .tableWrapper{overflow-x:auto;margin:0 0 14px;padding-right:4px}
+.ProseMirror table{display:table!important;border-collapse:collapse;margin:0;font-size:14px;table-layout:fixed;width:100%;overflow:hidden}
+.ProseMirror td,.ProseMirror th{border:1px solid var(--line2);padding:6px 10px;vertical-align:top;position:relative;min-width:56px;overflow-wrap:anywhere}
+.ProseMirror th{background:var(--accent-soft);font-weight:650;text-align:left}
+.ProseMirror td p,.ProseMirror th p{margin:0}.ProseMirror td > * + *,.ProseMirror th > * + *{margin-top:4px}
+.ProseMirror td ul,.ProseMirror td ol,.ProseMirror th ul{margin:2px 0}
+.ProseMirror .selectedCell:after{z-index:2;position:absolute;content:"";left:0;right:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none}
+.ProseMirror .column-resize-handle{background-color:color-mix(in srgb,var(--accent) 45%,transparent);width:2px;right:-1px;margin:0!important;border-radius:1px}
+.sb-editor.rz-row .ProseMirror td,.sb-editor.rz-row .ProseMirror th{cursor:row-resize}
+.ProseMirror.resize-cursor{cursor:col-resize}
+.tblbar{position:fixed!important;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line2);border-radius:9px;box-shadow:var(--shadow);white-space:nowrap}
+.tblbar button{height:24px;padding:0 6px;border:0;border-radius:6px;background:none;font-size:12px;cursor:pointer;color:var(--ink2)}.tblbar button:hover{background:var(--hover);color:var(--ink)}.tblbar button:disabled{opacity:.4;cursor:default}.tblbar .danger{color:var(--danger)}
+.tblbar .vsep{width:1px;height:16px;background:var(--line);margin:0 4px}
+/* block grip and menus (menus use the app's styles) */
+.blkhandle{position:absolute;z-index:5;width:22px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:grab;font:700 13px/1 var(--sans,inherit);letter-spacing:-3px;padding:0 0 0 2px}
+.blkhandle:hover{background:var(--hover);color:var(--ink)}.blkhandle:active{cursor:grabbing}
+.sb-editor #fmtbar button.on,#fmtbar button.on{background:var(--accent-soft);color:var(--accent-ink)}
+
+.tblbar button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+.ProseMirror [data-bg]{color:#172b4d}
+.colorpop{position:fixed;z-index:60;display:grid;grid-template-columns:repeat(8,24px);gap:5px;padding:8px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow)}
+.colorpop .cdot{width:24px;height:24px;border-radius:6px;border:1px solid var(--line2);cursor:pointer;padding:0}.colorpop .cdot:hover{outline:2px solid var(--accent-soft)}.colorpop .cdot.on{outline:2px solid var(--accent)}
+.colorpop .cdot.none{background:linear-gradient(135deg,transparent 46%,var(--danger) 47%,var(--danger) 53%,transparent 54%)}
+
+.ProseMirror .ph{display:inline;padding:1px 6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;overflow-wrap:anywhere;border:1px dashed color-mix(in srgb,#b38600 55%,transparent);border-radius:5px;background:#fffae6;color:#172b4d;font-size:.92em;line-height:1.5;cursor:pointer;white-space:normal}.ProseMirror .ph.ProseMirror-selectednode{outline:2px solid var(--accent)}
+.ProseMirror .ph::before{content:'{ ';opacity:.5}.ProseMirror .ph::after{content:' }';opacity:.5}
+
+.tbltoggle{height:24px;padding:0 8px;border:0;border-radius:6px;background:none;font-size:12px;cursor:pointer;color:var(--ink2)}.tbltoggle:hover{background:var(--hover);color:var(--ink)}.tbltoggle.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tblops{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-left:4px;padding-left:6px;border-left:1px solid var(--line)}.tblops.hidden{display:none}
+.tblbar:not(:has(.tblops:not(.hidden))){padding:2px}
+#fmtbar button.dd{min-width:0}
+
+.ProseMirror .find-hit{background:#ffe58f;color:#172b4d;border-radius:2px}.ProseMirror .find-hit.find-cur{background:#ff9f1c;outline:1px solid #b36b00}
+.sprm.sprc{color:var(--ink2);text-align:left}.sprm.sprc:hover{color:var(--ink)}
+#fmtbar button.ic{display:inline-flex;align-items:center;padding:0 7px}#fmtbar button.ic svg{width:16px;height:16px}

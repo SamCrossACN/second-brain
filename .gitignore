@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.dmg
+*.fetch
+.DS_Store
+.claude/settings.local.json
+# real brain data and local state
+brains/*/.brain-session.json
+brains/*/.brain-index.json
+# transcripts of real recordings
+speech-compare/*.txt
+speech-compare/*.log
+# Swift build output
+speech-helper/.build/
+brains/
+build/bin/

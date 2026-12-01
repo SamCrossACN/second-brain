@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Brain</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/editor.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5.2L13 5.55V13.5a.75.75 0 0 1-.75.75h-8.5A.75.75 0 0 1 3 13.5v-11A.75.75 0 0 1 3.75 1.75Z M9 1.9v3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h2.9l1.4 1.5h5.2A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-folder-plus" viewBox="0 0 16 16"><path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h2.9l1.4 1.5h5.2A1.25 1.25 0 0 1 14 5.75v6A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75ZM8 7v3.5M6.25 8.75h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-build" viewBox="0 0 16 16"><path d="M9.2 2.2 8.3 5.3 5.2 6.2l3.1.9.9 3.1.9-3.1 3.1-.9-3.1-.9ZM3.5 9.8l.5 1.7 1.7.5-1.7.5-.5 1.7-.5-1.7L1.3 12l1.7-.5Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.3 10.3 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5A1.5 1.5 0 0 1 12 10.5H7l-3 2.5v-2.5H4A1.5 1.5 0 0 1 2.5 9Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8l4.9-1.6Z" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6v1.7M8 12.7v1.7M1.6 8h1.7M12.7 8h1.7M3.5 3.5l1.2 1.2M11.3 11.3l1.2 1.2M12.5 3.5l-1.2 1.2M4.7 11.3l-1.2 1.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 16 16"><path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 16 16"><path d="m5 5.8 3-3 3 3M5 10.2l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-file-plus" viewBox="0 0 16 16"><path d="M4 1.75h5.2L13 5.55V13.5a.75.75 0 0 1-.75.75h-8.5A.75.75 0 0 1 3 13.5v-11A.75.75 0 0 1 3.75 1.75Z M9 1.9v3.6h3.6M8 7.6v3.8M6.1 9.5h3.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 16 16"><path d="m13.2 7.4-5 5a3.2 3.2 0 0 1-4.5-4.5l5.2-5.2a2.1 2.1 0 0 1 3 3L7.6 10.5a1 1 0 0 1-1.5-1.5l4.6-4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-meet" viewBox="0 0 16 16"><rect x="5.7" y="1.8" width="4.6" height="7.4" rx="2.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.2M5.8 14.3h4.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6Z" fill="currentColor"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><span class="logo"><svg><use href="#i-spark"/></svg></span><span>Second Brain</span></div>
+    <div class="sep"></div>
+    <div class="brain-pick">
+      <label for="brainSelect">Brain</label>
+      <select id="brainSelect" title="Switch brain"></select>
+      <button id="newBrain" class="btn ghost icon" title="New brain"><svg><use href="#i-plus"/></svg></button>
+    </div>
+    <span class="spacer"></span>
+    <button id="settingsBtn" class="btn ghost icon" title="Settings"><svg><use href="#i-gear"/></svg></button>
+    <button id="recPill" class="btn hidden" title="Recording in progress. Click to open"><span class="recdot"></span><span id="recTime">0:00</span></button>
+    <button id="meetBtn" class="btn ghost" title="Meeting transcripts, recordings and notes"><svg><use href="#i-meet"/></svg>Meetings</button>
+    <button id="toggleChat" class="btn ghost" title="Show or hide chat"><svg><use href="#i-chat"/></svg>Chat</button>
+    <button id="buildBtn" class="btn primary"><svg><use href="#i-build"/></svg>Build Document</button>
+  </header>
+
+  <aside id="sidebar">
+    <div class="exp-head">
+      <span class="exp-title" id="expTitle">Explorer</span>
+      <span class="exp-acts">
+        <button class="mini" id="tbNewFile" title="New File…"><svg><use href="#i-file-plus"/></svg></button>
+        <button class="mini" id="tbNewFolder" title="New Folder…"><svg><use href="#i-folder-plus"/></svg></button>
+        <button class="mini" id="tbRefresh" title="Refresh Explorer"><svg><use href="#i-refresh"/></svg></button>
+        <button class="mini" id="tbCollapse" title="Collapse Folders in Explorer"><svg><use href="#i-collapse"/></svg></button>
+      </span>
+    </div>
+    <div class="search"><div class="sbox"><svg><use href="#i-search"/></svg><input id="filter" placeholder="Filter files" autocomplete="off"></div></div>
+    <div id="tree" role="tree" aria-label="Brain files" tabindex="0"></div>
+    <div id="sbSplit" role="separator" aria-orientation="vertical" aria-label="Resize file tree" title="Drag to resize · double-click to reset" tabindex="0"></div>
+  </aside>
+
+  <main id="center">
+    <div id="toolbar">
+      <nav id="crumbs" aria-label="Current file"><span class="muted">No file open</span></nav>
+      <span class="spacer"></span>
+      <div class="seg-group" role="tablist">
+        <button id="modeEdit" class="seg active" role="tab">Edit</button>
+        <button id="modePreview" class="seg" role="tab">Preview</button>
+      </div>
+      <button id="buildNoteBtn" class="btn hidden" title="Build a document using this note as the key reference"><svg><use href="#i-build"/></svg>Build Document</button>
+      <button id="saveBtn" class="btn">Save</button>
+      <button id="delBtn" class="btn ghost icon danger" title="Delete file"><svg><use href="#i-trash"/></svg></button>
+    </div>
+    <div id="fmtbar" class="hidden" role="toolbar" aria-label="Formatting">
+      <span class="spacer"></span>
+      <button id="wideBtn" type="button" title="Switch between full width and a narrow reading column">↔ Full width</button>
+      <button id="copyMd" type="button" title="Copy this note (or the selection) as plain Markdown text only: no HTML, no formatting data">Copy Markdown</button>
+      <button id="copyConf" type="button" title="Copy this note (or the selection) so that pasting into Confluence keeps the formatting, tables and Status macros">Copy for Confluence</button>
+    </div>
+    <div id="stage">
+      <div id="findbar" class="hidden" role="search" aria-label="Find in document">
+        <button id="findRepToggle" type="button" class="fb-ic" title="Show or hide Replace">▸</button>
+        <div class="fb-rows">
+          <div class="fb-row"><input id="findQ" placeholder="Find" autocomplete="off" spellcheck="false"><span id="findCount" class="fb-count"></span>
+            <button id="findCase" type="button" class="fb-ic" title="Match case">Aa</button><button id="findPrev" type="button" class="fb-ic" title="Previous match (⇧⌘G)">↑</button><button id="findNext" type="button" class="fb-ic" title="Next match (⌘G)">↓</button><button id="findClose" type="button" class="fb-ic" title="Close (Esc)">✕</button></div>
+          <div class="fb-row fb-rep"><input id="replQ" placeholder="Replace with" autocomplete="off" spellcheck="false"><button id="replOne" type="button" class="fb-btn">Replace</button><button id="replAll" type="button" class="fb-btn">All</button></div>
+        </div>
+      </div>
+      <textarea id="editor" spellcheck="false" placeholder="Select a file on the left, or ask Claude on the right to write one."></textarea>
+      <article id="preview" class="md hidden"></article>
+      <div id="diagram" class="hidden"><div class="diagram-bar"><span id="diagramName"></span><span class="spacer"></span><button id="diagramOpen" class="btn small hidden">Open in draw.io app</button></div><div id="diagramHost"></div><div id="diagramMsg" class="muted hidden"></div></div>
+      <iframe id="htmlFrame" class="hidden" title="Document preview"></iframe>
+      <div id="welcome" class="hidden">
+        <div class="logo big"><svg><use href="#i-spark"/></svg></div>
+        <h2>Create your first Brain</h2>
+        <p>A Brain is one project's notes, templates and compiled output.</p>
+        <button class="btn primary" id="welcomeNew">New brain</button>
+      </div>
+    </div>
+    <footer id="statusbar"><span id="saveState"></span><span class="spacer"></span><span id="counts"></span></footer>
+  </main>
+
+  <section id="chat">
+    <div id="dropHint" class="hidden">Drop files to attach</div>
+    <div class="chat-head"><div><strong>Claude</strong><span class="muted" id="chatBrain"></span></div><button id="resetChat" class="btn ghost small" title="Start a fresh conversation"><svg><use href="#i-refresh"/></svg>New chat</button></div>
+    <div id="log"></div>
+    <form id="chatForm">
+      <div id="ctxBar" class="hidden"></div>
+      <div id="attachBar" class="hidden"></div>
+      <div class="composer">
+        <button type="button" id="attachBtn" class="attach" title="Attach files (documents, images, video, markdown…)"><svg><use href="#i-clip"/></svg></button>
+        <input type="file" id="fileInput" multiple hidden>
+        <textarea id="msg" rows="2" placeholder="Tell Claude something to remember, or ask about your notes…"></textarea>
+        <button id="sendBtn" class="send" title="Send (Enter)"><svg><use href="#i-send"/></svg></button>
+      </div>
+      <label class="synctoggle" title="After Claude changes a note, also update the Outputs documents that were built from it or cite it"><input type="checkbox" id="syncOuts" checked> Keep connected Outputs up to date</label>
+      <div class="hint">Enter to send · Shift+Enter for a new line · drop or paste files to attach</div>
+    </form>
+  </section>
+</div>
+
+<dialog id="meetDlg">
+  <h3>Meetings</h3>
+  <p class="muted">Upload meeting transcripts (.txt, .vtt, .srt, .docx, .pdf …) and recordings. Claude reads them and writes the meeting notes. Each meeting gets its own folder in <code>Meetings</code>. Audio and video are transcribed automatically on this Mac (nothing is sent anywhere); long recordings take a while.</p>
+  <div id="meetList"></div>
+  <form id="meetForm">
+    <div class="label">New meeting</div>
+    <input id="meetName" placeholder="Meeting name, e.g. Kickoff with client" autocomplete="off">
+    <div id="recRow"><button type="button" id="recBtn" class="btn small"><span class="recdot"></span><span id="recBtnLabel">Record a meeting</span></button><span id="recHint" class="muted">Records from your microphone. It is transcribed when you upload.</span></div>
+    <div id="meetDrop"><span>Drop files here or</span> <button type="button" id="meetPick" class="btn small">Choose files…</button><input type="file" id="meetFiles" multiple hidden></div>
+    <div id="meetStaged"></div>
+    <label class="check"><input type="checkbox" id="meetGen" checked><span>Write the meeting notes after uploading</span></label>
+    <label class="check"><input type="checkbox" id="meetUpd"><span>Also record decisions and actions in my project notes</span></label>
+    <div id="meetLog" class="hidden"></div>
+    <div class="row-actions"><span class="spacer"></span><button type="button" id="meetClose" class="btn">Close</button><button type="submit" id="meetGo" class="btn primary">Upload</button></div>
+  </form>
+  <input type="file" id="meetAddFiles" multiple hidden>
+</dialog>
+
+<dialog id="refDlg">
+  <h3>Link to a file</h3>
+  <p class="muted">Inserts the file's ID, e.g. <code>[[EC-03]]</code>. The link stays correct if the file is renamed or moved.</p>
+  <input id="refQ" placeholder="Search by ID, name or title…" autocomplete="off" spellcheck="false">
+  <div id="refList" role="listbox"></div>
+  <div class="row-actions"><span class="spacer"></span><button type="button" id="refCancel" class="btn">Cancel</button></div>
+</dialog>
+
+<dialog id="buildDlg">
+  <form method="dialog" id="buildForm">
+    <h3>Build document</h3>
+    <p class="muted">Claude writes a finished document from your overview, notes and meetings. It is saved in <code>Outputs</code> (e.g. <code>High Level Design.md</code>) as a Markdown file plus a rendered HTML page. Use chat for notes, and this for documents.</p>
+    <div id="buildRef" class="hidden"><span>Key reference</span><code id="buildRefPath"></code><button type="button" id="buildRefClear" class="btn small ghost" title="Don't use a key reference">Remove</button></div>
+    <label class="label" for="buildName">Document name</label>
+    <input id="buildName" placeholder="e.g. High Level Design" autocomplete="off">
+    <label class="label" for="buildTpl">Template <span class="muted">(optional)</span></label>
+    <select id="buildTpl"></select>
+    <label class="label" for="buildExtra">Instructions for this document</label>
+    <textarea id="buildExtra" rows="5" placeholder="What should it cover, who is it for, what tone or length? e.g. A two-page summary of the integration work for the architecture board. Focus on risks and decisions."></textarea>
+    <div id="buildLog" class="hidden"></div>
+    <div class="row-actions"><button type="button" id="rerenderBtn" class="btn ghost" title="Re-render the HTML page of every existing Markdown document without using Claude">Re-render HTML only</button><span class="spacer"></span><button type="button" id="buildCancel" class="btn">Close</button><button type="submit" id="buildGo" class="btn primary">Build document</button></div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg">
+  <form method="dialog" id="settingsForm">
+    <h3>Settings</h3>
+    <div class="label">Brains folder</div>
+    <p class="muted">Every brain is a folder inside this location.</p>
+    <div class="pathbox"><code id="setRoot">…</code></div>
+    <div id="setMeta" class="muted small-note"></div>
+    <div class="row-actions left"><button type="button" id="setChange" class="btn">Change location…</button><button type="button" id="setReveal" class="btn ghost hidden">Show in Finder</button><button type="button" id="setReset" class="btn ghost">Reset to default</button></div>
+    <div id="setPlan" class="plan hidden">
+      <div class="label">New location</div>
+      <div class="pathbox"><code id="setNew"></code></div>
+      <label class="radio"><input type="radio" name="mv" value="move" checked><span><b>Move my existing brains there</b><small id="mvCount"></small></span></label>
+      <label class="radio"><input type="radio" name="mv" value="keep"><span><b>Just switch</b><small>Existing brains stay where they are and won't appear in the app until you switch back.</small></span></label>
+      <div class="row-actions"><span class="spacer"></span><button type="button" id="setCancel" class="btn">Cancel</button><button type="submit" id="setApply" class="btn primary">Apply</button></div>
+    </div>
+    <div class="label" style="margin-top:18px">Connect to LLM</div>
+    <p class="muted">Choose which AI writes your notes, documents and meeting summaries. Your own key stays on this Mac, and the text of the notes the AI works on is sent to the provider you pick.</p>
+    <div id="llmNow" class="llm-now"></div>
+    <select id="llmProvider" aria-label="AI provider"></select>
+    <p id="llmNote" class="muted small-note"></p>
+    <div id="llmFields" class="llm-fields"></div>
+    <div class="row-actions left"><button type="button" id="llmSave" class="btn primary">Save and use</button><button type="button" id="llmTest" class="btn">Test connection</button><button type="button" id="llmClear" class="btn ghost hidden">Remove key</button></div>
+    <div id="llmMsg" class="muted small-note" role="status"></div>
+    <div class="label" style="margin-top:18px">Instructions for the AI</div>
+    <p class="muted">Like custom instructions in Claude: tone, spelling, house style, things to always or never do. Read every time the AI writes in chat, builds a document or summarises a meeting.</p>
+    <textarea id="prefInstr" rows="5" maxlength="8000" placeholder="e.g. Use Australian English. Keep documents concise. Always put open questions at the end."></textarea>
+    <label class="check"><input type="checkbox" id="prefRefNotes"><span><b>Reference Notes in Output content</b><small>On: Build Document draws on your Notes and Meetings and cites them with [[IDs]]. Off: documents are built only from the template, the Project Overview and your instructions, and nothing in Notes is read or cited.</small></span></label>
+    <div class="label" style="margin-top:18px">Speech recognition</div>
+    <p class="muted">Turns meeting recordings and audio files into text. Everything runs on this Mac; nothing is uploaded.</p>
+    <div id="speechList" class="speech-list"></div>
+    <div class="label" style="margin-top:18px">File tree</div>
+    <label class="check"><input type="checkbox" id="prefFolderCodes"><span><b>Show folder codes</b><small>The short letters (EC, MTG…) next to each folder. File IDs and <code>[[references]]</code> still use them.</small></span></label>
+    <label class="check"><input type="checkbox" id="prefFileIds"><span><b>Show file IDs</b><small>The ID badge (EC-03) next to each file. The ID still appears above an open note.</small></span></label>
+    <div class="label" style="margin-top:18px">Chat</div>
+    <label class="check"><input type="checkbox" id="prefSync"><span><b>Keep connected Outputs up to date</b><small>After Claude changes a note in chat, update the documents built from it or citing it.</small></span></label>
+    <div class="row-actions" id="setClose"><span class="spacer"></span><button type="button" id="setDone" class="btn">Done</button></div>
+  </form>
+</dialog>
+
+<dialog id="askDlg">
+  <form method="dialog" id="askForm">
+    <h3 id="askTitle"></h3>
+    <p class="muted" id="askHelp"></p>
+    <input id="askInput" autocomplete="off" spellcheck="false">
+    <div class="row-actions"><span class="spacer"></span><button type="button" id="askCancel" class="btn">Cancel</button><button type="submit" id="askOk" class="btn primary">Create</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirmDlg">
+  <form method="dialog" id="confirmForm">
+    <h3 id="confirmTitle"></h3>
+    <p class="muted" id="confirmText"></p>
+    <div class="row-actions"><span class="spacer"></span><button type="button" id="confirmCancel" class="btn">Cancel</button><button type="submit" id="confirmOk" class="btn primary">OK</button></div>
+  </form>
+</dialog>
+
+<div id="ctx" class="ctx hidden" role="menu"></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="/vendor/marked.js"></script>
+<script src="/vendor/turndown.js"></script>
+<script src="/vendor/turndown-gfm.js"></script>
+<script src="/store.js"></script>
+<script src="/editor.bundle.js"></script>
+<script src="/app.js"></script>
+<script src="/tree.js"></script>
+</body>
+</html>

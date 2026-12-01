@@ -1,0 +1,81 @@
+{
+  "name": "second-brain",
+  "version": "1.0.0",
+  "description": "Chat with Claude to maintain per-project Markdown notes, then build them into templated Markdown and HTML.",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "app": "electron .",
+    "dist": "node scripts/build-speech.js && node scripts/build-editor.js && electron-builder --mac dmg",
+    "build:editor": "node scripts/build-editor.js",
+    "build:speech": "node scripts/build-speech.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "marked": "^15.0.12",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2"
+  },
+  "author": "Sam Cross",
+  "build": {
+    "appId": "com.secondbrain.app",
+    "productName": "Second Brain",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "lib/**",
+      "public/**",
+      "server.js",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Second Brain records your meetings from the microphone so they can be transcribed on this Mac."
+      }
+    },
+    "dmg": {
+      "title": "Second Brain"
+    },
+    "extraResources": [
+      {
+        "from": "build/bin",
+        "to": ".",
+        "filter": [
+          "sb-transcribe"
+        ]
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-dropcursor": "^1.8.4",
+    "prosemirror-gapcursor": "^1.4.1",
+    "prosemirror-history": "^1.5.2",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "^1.8.5",
+    "prosemirror-transform": "^1.12.7",
+    "prosemirror-view": "^1.44.0"
+  }
+}
