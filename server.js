@@ -9,6 +9,7 @@ const llm = require('./lib/llm');
 const { extractText } = require('./lib/extract');
 const speech = require('./lib/speech');
 const tidy = require('./lib/tidy');
+const assistant = require('./lib/assistant');
 const video = require('./lib/video');
 const { execFile } = require('child_process');
 
@@ -262,6 +263,73 @@ async function handle(req, res) {
       }
       return send(res, 200, { ok: false, output: process.env.SB_WEB ? 'Rebuilding a section runs Python, which a web browser cannot do. Use the Mac app (or run build.py on a computer that has Python) to rebuild it.' : 'Python 3 was not found on this Mac. Install it (xcode-select --install) or set the PYTHON environment variable.' + (last ? '\n' + last.out.trim().slice(0, 300) : '') });
     } finally { building.delete(brain + '/' + section); }
+  }
+
+  // ---- Assistant: recurring meetings, tasks, daily report (see lib/assistant.js) ----
+  const as = p.match(/^\/api\/brains\/([^/]+)\/assistant(?:\/([a-z-]+))?$/);
+  if (as) {
+    const brain = as[1], sub = as[2] || '';
+    B.safePath(brain, '');
+    if (!sub && req.method === 'GET') return send(res, 200, assistant.load(brain));
+    if (!sub && req.method === 'PUT') return send(res, 200, assistant.save(brain, await readBody(req)));
+    if (sub === 'activity' && req.method === 'GET') return send(res, 200, assistant.activity(brain, url.searchParams.get('date') || ''));
+    if (sub === 'occurrence') {
+      const q = req.method === 'GET' ? { seriesId: url.searchParams.get('seriesId'), date: url.searchParams.get('date'), create: false } : { ...(await readBody(req)), create: true };
+      const series = assistant.findSeries(assistant.load(brain), q.seriesId);
+      if (!series) throw B.httpError(404, 'That meeting is not in your list');
+      const o = assistant.occurrence(brain, series, q.date, q.create);
+      if (q.create) B.syncIndex(brain);
+      return send(res, 200, o);
+    }
+    if (sub === 'talking-points' && req.method === 'POST') {
+      const { seriesId, date } = await readBody(req);
+      const state = assistant.load(brain), series = assistant.findSeries(state, seriesId);
+      if (!series) throw B.httpError(404, 'That meeting is not in your list');
+      const occ = assistant.occurrence(brain, series, date, true);
+      B.syncIndex(brain);
+      const emit = sse(res), sub2 = (e) => emit(e); sub2.attach = () => {};
+      const a = llm.check(CLAUDE_BIN);
+      if (!a.ok) { emit({ type: 'error', message: a.message }); emit({ type: 'done', ok: false }); return res.end(); }
+      emit({ type: 'stage', message: `Preparing talking points for "${series.name}" on ${date}` });
+      let ok = true;
+      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt: assistant.talkingPointsPrompt(brain, state, series, date, occ), onEvent: sub2 }); }
+      catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
+      const o = assistant.occurrence(brain, series, date, false);
+      try { B.syncIndex(brain); } catch {}
+      emit({ type: 'done', ok: ok && !!o.talking, path: o.talking, folder: o.folder });
+      return res.end();
+    }
+    if (sub === 'extract-tasks' && req.method === 'POST') {
+      const { folder } = await readBody(req);
+      if (typeof folder !== 'string' || !/^Meetings\/[^/]+$/.test(folder) || !fs.existsSync(B.safePath(brain, folder))) throw B.httpError(400, 'Meeting not found');
+      const a = llm.check(CLAUDE_BIN); if (!a.ok) throw B.httpError(400, a.message);
+      let text = '', final = '';
+      const onEvent = (e) => { if (e.type === 'text') text += e.text; else if (e.type === 'result' && e.text) final = e.text; }; onEvent.attach = () => {};
+      await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt: assistant.extractTasksPrompt(assistant.load(brain), folder), onEvent, rules: { denyWrite: true } });
+      return send(res, 200, { items: assistant.parseItems(final || text) });
+    }
+    if (sub === 'daily-report' && req.method === 'POST') {
+      const { date, audience = '', instructions = '' } = await readBody(req);
+      const emit = sse(res), sub2 = (e) => emit(e); sub2.attach = () => {};
+      const fail = (message) => { emit({ type: 'error', message }); emit({ type: 'done', ok: false }); return res.end(); };
+      const a = llm.check(CLAUDE_BIN); if (!a.ok) return fail(a.message);
+      if (B.uiState().refNotes === '0') return fail('The daily report is built from your notes and meetings, but "Reference Notes in Output content" is turned off in Settings. Turn it on to create a report.');
+      const state = assistant.load(brain), act = assistant.activity(brain, date);
+      B.ensureStructure(B.brainDir(brain), brain);
+      const outsDir = B.safePath(brain, 'Outputs', { write: true });
+      const base = B.cleanName(`Daily Report ${date}`); let label = base, n = 1;
+      while (fs.existsSync(path.join(outsDir, label)) || fs.existsSync(path.join(outsDir, label + '.md'))) label = `${base} (${++n})`;
+      const outDirRel = `Outputs/${label}`, outPath = `${outDirRel}/${label}.md`;
+      fs.mkdirSync(B.safePath(brain, outDirRel, { write: true }), { recursive: true });
+      emit({ type: 'stage', message: `Writing the daily report for ${date}: ${act.meetings.length} meeting(s), ${act.notes.length} note(s), ${act.documents.length} document(s), ${act.tasksDone.length} task(s) done` });
+      let ok = true;
+      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt: assistant.dailyReportPrompt(state, act, outPath, { audience, instructions }), onEvent: sub2 }); }
+      catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
+      if (!fs.existsSync(B.safePath(brain, outPath))) { ok = false; try { fs.rmdirSync(B.safePath(brain, outDirRel, { write: true })); } catch {} }
+      if (ok) { try { renderOutputs(brain, [outPath.slice('Outputs/'.length)]); } catch {} B.syncIndex(brain); }
+      emit({ type: 'done', ok, path: ok ? outPath : null });
+      return res.end();
+    }
   }
 
   const tm = p.match(/^\/api\/brains\/([^/]+)\/tidy-names$/);

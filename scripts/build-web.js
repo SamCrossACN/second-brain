@@ -56,13 +56,13 @@ window.store = (() => {
 `);
   // 4. the page: same markup, relative links, scripts loaded after the folder is open
   let html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
-  html = html.replace(/(href|src)="\/(?!\/)/g, '$1="').replace(/<script src="(?:vendor\/[^"]+|store\.js|editor\.bundle\.js|app\.js|tree\.js)"><\/script>\s*/g, '');
+  html = html.replace(/(href|src)="\/(?!\/)/g, '$1="').replace(/<script src="(?:vendor\/[^"]+|store\.js|editor\.bundle\.js|app\.js|tree\.js|assistant\.js)"><\/script>\s*/g, '');
   html = html.replace('Your own key stays on this Mac, and', 'Your own key is stored in this browser only, and')
     .replace('<div class="label" style="margin-top:18px">Speech recognition</div>', '<div class="label hidden">Speech recognition</div>')
     .replace(/<p class="muted">Turns meeting recordings[^<]*<\/p>/, '')
     .replace('<div id="speechList" class="speech-list"></div>', '<div id="speechList" class="speech-list hidden"></div>');
   html = html.replace('</body>', `<script src="shell.js"></script>
-<script>SBWeb.start(['vendor/marked.js','vendor/turndown.js','vendor/turndown-gfm.js','store.js','editor.bundle.js','app.js','tree.js']).catch(function(e){document.body.insertAdjacentHTML('beforeend','<pre style="padding:20px;color:#b42318">'+String(e&&e.stack||e).replace(/</g,'&lt;')+'</pre>')});</script>
+<script>SBWeb.start(['vendor/marked.js','vendor/turndown.js','vendor/turndown-gfm.js','store.js','editor.bundle.js','app.js','tree.js','assistant.js']).catch(function(e){document.body.insertAdjacentHTML('beforeend','<pre style="padding:20px;color:#b42318">'+String(e&&e.stack||e).replace(/</g,'&lt;')+'</pre>')});</script>
 </body>`);
   fs.writeFileSync(path.join(out, 'index.html'), html);
   const size = (p) => (fs.statSync(path.join(out, p)).size / 1024).toFixed(0) + ' KB';
