@@ -77,8 +77,7 @@
       const role = await ask({ title: 'Your role', help: 'Optional, e.g. "Delivery lead". Press Save with it empty to skip.', value: S.profile.role, ok: 'Save' });
       S.profile.role = role || ''; save(); me.textContent = 'You: ' + S.profile.name;
     };
-    const close = btn('Back to notes', () => setOpen(false), 'ghost');
-    head.append(me, close);
+    head.append(me);
     const body = h('div', 'as-body'); body.id = 'asBody';
     root.append(head, body);
     return body;
@@ -90,11 +89,12 @@
     ({ meetings: drawMeetings, tasks: drawTasks, report: drawReport })[tab](body);
   }
   function setOpen(on) {
-    const app = $('#app'); app.classList.toggle('asst-on', on); root.classList.toggle('hidden', !on); $('#assistBtn').classList.toggle('on', on);
+    const app = $('#app'); app.classList.toggle('asst-on', on); root.classList.toggle('hidden', !on); $('#actAsst').classList.toggle('on', on); $('#actDocs').classList.toggle('on', !on);
     store.setItem('asOpen', on ? '1' : '0');
     if (on) draw(); else if (typeof refreshTree === 'function') refreshTree();
   }
-  $('#assistBtn').onclick = () => setOpen(!root.classList.contains('hidden') ? false : true);
+  $('#actDocs').onclick = () => { if (!root.classList.contains('hidden')) setOpen(false); };
+  $('#actAsst').onclick = () => { if (root.classList.contains('hidden')) setOpen(true); };
   $('#brainSelect').addEventListener('change', () => { S = null; sel = null; editing = null; if (!root.classList.contains('hidden')) setTimeout(draw, 200); });
   if (store.getItem('asOpen') === '1') setTimeout(() => setOpen(true), 400);
 

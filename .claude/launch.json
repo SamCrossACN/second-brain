@@ -1,1 +1,1 @@
-{"version":"0.0.1","configurations":[{"name":"second-brain","runtimeExecutable":"node","runtimeArgs":["server.js"],"port":4317},{"name":"web","runtimeExecutable":"node","runtimeArgs":["scripts/serve-web.js"],"port":4400}]}
+{"version": "0.0.1", "configurations": [{"name": "second-brain", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "port": 4317}, {"name": "web", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve-web.js"], "port": 4400}]}
