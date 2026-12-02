@@ -323,41 +323,24 @@
   // =====================================================================================
   // Daily report
   // =====================================================================================
-  let reportDate = todayStr(), reportOut = null;
+  let reportOut = null;
   async function drawReport(body) {
     const wrap = h('div', 'as-cols'), left = h('div', 'as-col as-list'), right = h('div', 'as-col as-detail'); wrap.append(left, right); body.append(wrap);
     left.append(h('div', 'as-h', 'Daily report'));
-    left.append(h('div', 'as-sub', 'Summarises the day\'s meetings, notes, documents and tasks into a report you can send to stakeholders.'));
-    const date = input(reportDate, '', 'date'); date.max = todayStr();
-    const audience = input(S.report.audience, 'e.g. Programme sponsor and workstream leads'), instr = area(S.report.instructions, 'Anything to always do, e.g. "Keep it to five bullets. Put risks first. Australian spelling."', 4);
-    const recip = input(S.report.recipients, 'Optional: who it goes to');
-    left.append(field('Date', date), field('Audience', audience), field('Recipients', recip), field('Instructions', instr, 'Kept for next time.'));
-    const act = h('div', 'as-activity'); left.append(act);
-    const loadAct = async () => {
-      act.replaceChildren(h('div', 'as-sub', 'Checking what happened that day…'));
-      try {
-        const a = await api(url('/activity?date=' + enc(date.value)));
-        act.replaceChildren(h('div', 'as-h', 'What the report will draw on'));
-        const line = (n, one, many, list) => { const d = h('div', 'as-act' + (n ? '' : ' none'), `${n} ${n === 1 ? one : many}`); if (n && list) d.title = list.join('\n'); act.append(d); };
-        line(a.meetings.length, 'meeting', 'meetings', a.meetings.map((m) => m.folder));
-        line(a.notes.length, 'note updated', 'notes updated', a.notes);
-        line(a.documents.length, 'document updated', 'documents updated', a.documents);
-        if (a.jiraBoards && a.jiraBoards.length) line(new Set((a.jira || []).map((e) => e.key)).size, 'Jira ticket with activity', 'Jira tickets with activity', (a.jira || []).map((e) => `${e.key}: ${e.text}`));
-        line(a.tasksDone.length, 'task completed', 'tasks completed', a.tasksDone.map((x) => x.title));
-        line(a.tasksOverdue.length, 'task overdue', 'tasks overdue', a.tasksOverdue.map((x) => x.title));
-        if (!a.meetings.length && !a.notes.length && !a.documents.length && !a.tasksDone.length && !(a.jira || []).length) act.append(h('div', 'as-warn', 'Nothing was recorded on this date, so the report would be thin. Pick another date, or add notes first.'));
-      } catch (e) { act.replaceChildren(h('div', 'as-warn', e.message)); }
-    };
-    date.onchange = () => { reportDate = date.value || todayStr(); loadAct(); }; loadAct();
+    left.append(h('div', 'as-sub', 'Writes today\'s report from your meetings, notes, documents, Jira activity and tasks, ready to send to your stakeholders.'));
+    const instr = area(S.report.instructions, 'Anything to always do, e.g. "Keep it to five bullets. Put risks first. Australian spelling."', 4);
+    // standing instructions are saved as you type; the schedule below is saved the same way and is never overwritten here
+    instr.onchange = () => { S.report.instructions = instr.value; save(); };
+    left.append(field('Instructions', instr, 'Kept for next time.'));
     left.append(scheduleCard());
-    const rlog = logBox(), go = btn('Write daily report', async () => {
+    const rlog = logBox(), go = btn('Write today\'s report', async () => {
       if (busy) return; busy = true; go.disabled = true; pauseAuto(true); rlog.textContent = '';
-      S.report = { audience: audience.value, recipients: recip.value, instructions: instr.value }; save();
-      reportOut = null; right.replaceChildren(); rlog.add('The assistant is reading the day\'s meetings, notes and documents…');
+      S.report.instructions = instr.value; save();
+      reportOut = null; right.replaceChildren(); rlog.add('The assistant is reading the day\'s meetings, notes, documents and Jira activity…');
       let done = null;
-      try { await stream(url('/daily-report'), { date: date.value || todayStr(), audience: audience.value, instructions: instr.value }, (e) => { runEvents(rlog)(e); if (e.type === 'done') done = e; }); } catch (e) { rlog.add('✖ ' + e.message); }
+      try { await stream(url('/daily-report'), { date: todayStr(), instructions: instr.value }, (e) => { runEvents(rlog)(e); if (e.type === 'done') done = e; }); } catch (e) { rlog.add('✖ ' + e.message); }
       busy = false; go.disabled = false; pauseAuto(false);
-      if (done && done.ok && done.path) { reportOut = done.path; await refreshTree(); if ((date.value || todayStr()) === todayStr()) { S.report.schedule.lastRun = todayStr(); S.report.schedule.lastStatus = 'Written by hand'; save(); } }
+      if (done && done.ok && done.path) { reportOut = done.path; await refreshTree(); }
       draw();
     }, 'primary');
     left.append(h('div', 'as-acts'), go, rlog);
@@ -369,7 +352,7 @@
       let prior = [];
       try { prior = (await api(`/api/brains/${enc(brain)}/assistant/reports`)).reports.map((r) => r.name); } catch {}
       right.append(h('div', 'as-h', 'Earlier reports'));
-      if (!prior.length) right.append(h('div', 'as-none big', 'Your reports will appear here. Choose a date and write your first one.'));
+      if (!prior.length) right.append(h('div', 'as-none big', 'Your reports will appear here. Write your first one.'));
       for (const n of prior.slice(0, 30)) { const b = h('button', 'as-occ', ''); b.type = 'button'; b.append(h('span', 'nm', n.replace(/^Daily Report /, ''))); b.onclick = async () => { reportOut = `Assistant/Reports/${n}/${n}.md`; draw(); }; right.append(b); }
     }
   }
@@ -398,7 +381,7 @@
     const text = () => {
       if (!sc.enabled) return 'Off. Turn it on to have the report written for you at a set time.';
       const last = sc.lastRun ? ` Last run: ${pretty(sc.lastRun)}${sc.lastStatus ? ' (' + sc.lastStatus + ')' : ''}.` : '';
-      return `Runs at ${clock(sc.time)} on ${sc.days.length ? sc.days.map((d) => DAY_NAMES[d]).join(', ') : 'no days'} for this brain, using the audience and instructions above. It only runs while Second Brain is open; if it was closed at that time the report is written when you next open it that day.${last}`;
+      return `Runs at ${clock(sc.time)} on ${sc.days.length ? sc.days.map((d) => DAY_NAMES[d]).join(', ') : 'no days'} for this brain, using your instructions above. It only runs while Second Brain is open; if it was closed at that time the report is written when you next open it that day.${last}`;
     };
     note.textContent = text();
     const changed = () => {
@@ -425,7 +408,7 @@
     let st; try { st = await api(`/api/brains/${enc(name)}/assistant`); } catch { sched.running = false; return; }
     let done = null, err = '';
     if (here) pauseAuto(true);
-    try { await stream(`/api/brains/${enc(name)}/assistant/daily-report`, { date: today, audience: st.report.audience, instructions: st.report.instructions }, (e) => { if (e.type === 'done') done = e; else if (e.type === 'error') err = e.message; }); }
+    try { await stream(`/api/brains/${enc(name)}/assistant/daily-report`, { date: today, instructions: st.report.instructions }, (e) => { if (e.type === 'done') done = e; else if (e.type === 'error') err = e.message; }); }
     catch (e) { err = e.message; }
     if (here) pauseAuto(false);
     const ok = !!(done && done.ok && done.path);
