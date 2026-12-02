@@ -174,7 +174,10 @@ report can use them. Nothing is ever written back to Jira.
   movement and other changes), `Board.md` (counts by status and assignee, overdue, changed in the last 3 days) and `Activity.md` (status moves,
   assignments, new tickets and comments, newest first). The pages get file IDs like any note. Later pulls only fetch tickets changed since the last one and only
   rewrite pages whose content changed; **Full re-pull** re-reads everything. Optionally pull automatically every 15 minutes to 4 hours while the app is open.
-- **Web edition:** Jira does not let web pages call it directly, so the pull works in the Mac app only.
+- **Web edition:** Jira does not let web pages call it directly, so run the small relay on the same computer. It needs only Node.js (no `npm install`):
+  `node scripts/jira-relay.js https://yourcompany.atlassian.net`, then enter `http://localhost:4318` as **Relay address** in the Jira dialog and leave the relay
+  running while you pull. It listens on that computer only, passes on read requests (`GET /rest/…`) to the one Jira site you name, and stores nothing. In
+  the web edition the token is kept in this browser's storage. Automatic pulls work while the page is open (and pause after a failure until you reload).
 - These pages are overwritten on every pull: change things in Jira, not in the notes.
 
 ## Web builds in Outputs (e.g. the Solution Hub)

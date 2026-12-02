@@ -2,19 +2,19 @@
 (() => {
   const $j = (id) => document.getElementById(id);
   const dlg = $j('jiraDlg');
-  let C = null, busy = false;
+  let C = null, busy = false, autoFailed = false;
   const jurl = (s = '') => `/api/brains/${enc(brain)}/jira${s}`;
   const ago = (ms) => { if (!ms) return 'never pulled'; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'pulled just now' : m < 60 ? `pulled ${m} min ago` : m < 1440 ? `pulled ${Math.round(m / 60)} h ago` : `pulled ${Math.round(m / 1440)} days ago`; };
   const log = (t) => { const b = $j('jiraLog'); b.classList.remove('hidden'); b.append(document.createTextNode(t + '\n')); b.scrollTop = b.scrollHeight; };
   const helpText = () => ($j('jiraType').value === 'dc'
     ? 'In Jira: your profile → Personal Access Tokens → Create token. It only needs to read.'
     : 'Create a token at id.atlassian.com → Security → Create and manage API tokens. Use the email address of your Atlassian account.');
-  const form = () => ({ type: $j('jiraType').value, baseUrl: $j('jiraUrl').value.trim(), email: $j('jiraEmail').value.trim(), token: $j('jiraToken').value, auto: Number($j('jiraAuto').value), days: Number($j('jiraDays').value) });
+  const form = () => ({ type: $j('jiraType').value, baseUrl: $j('jiraUrl').value.trim(), email: $j('jiraEmail').value.trim(), token: $j('jiraToken').value, relay: $j('jiraRelay').value.trim(), auto: Number($j('jiraAuto').value), days: Number($j('jiraDays').value) });
   function drawForm() {
     $j('jiraType').value = C.type; $j('jiraUrl').value = C.baseUrl; $j('jiraEmail').value = C.email; $j('jiraToken').value = '';
     $j('jiraToken').placeholder = C.hasToken ? 'Token saved. Type to replace it' : ($j('jiraType').value === 'dc' ? 'Personal access token' : 'API token');
     $j('jiraEmail').classList.toggle('hidden', C.type === 'dc'); $j('jiraHelp').textContent = helpText();
-    $j('jiraAuto').value = String(C.auto); $j('jiraDays').value = String(C.days); $j('jiraWeb').classList.toggle('hidden', !C.web);
+    $j('jiraAuto').value = String(C.auto); $j('jiraDays').value = String(C.days); $j('jiraWeb').classList.toggle('hidden', !C.web); $j('jiraRelay').classList.toggle('hidden', !C.web); $j('jiraRelay').value = C.relay || ''; $j('jiraRelayCmd').textContent = `node scripts/jira-relay.js ${C.baseUrl || 'https://yourcompany.atlassian.net'}`;
     drawBoards();
   }
   function drawBoards() {
@@ -58,7 +58,7 @@
     let done = null;
     try {
       if (!quiet) await persist();
-      await stream(jurl('/sync'), { boardId, full }, (e) => { if (e.type === 'stage' && !quiet) log(e.message); if (e.type === 'error' && !quiet) log('Error: ' + e.message); if (e.type === 'error' && quiet) toast('Jira: ' + e.message, true); if (e.type === 'done') done = e; });
+      await stream(jurl('/sync'), { boardId, full }, (e) => { if (e.type === 'stage' && !quiet) log(e.message); if (e.type === 'error' && !quiet) log('Error: ' + e.message); if (e.type === 'error' && quiet) { toast('Jira: ' + e.message + ' Automatic pulls are paused until you reload.', true); autoFailed = true; } if (e.type === 'done') done = e; });
       if (done && done.ok) {
         const r = done.results, w = r.reduce((n, x) => n + x.written, 0);
         if (!quiet) log(`Done. ${r.map((x) => `${x.board}: ${x.tickets} tickets, ${x.written} new or changed`).join('; ')}.`);
@@ -66,7 +66,7 @@
         await refreshTree(); if (typeof reloadIfClean === 'function') await reloadIfClean();
       }
       if (!quiet) await load();
-    } catch (e) { if (!quiet) log('Error: ' + e.message); else toast('Jira: ' + e.message, true); }
+    } catch (e) { if (!quiet) log('Error: ' + e.message); else { toast('Jira: ' + e.message + ' Automatic pulls are paused until you reload.', true); autoFailed = true; } }
     finally { busy = false; $j('jiraPull').disabled = $j('jiraFull').disabled = false; }
   }
 
@@ -90,9 +90,9 @@
     if (busy || !brain || dlg.open) return;
     try {
       const s = await api(jurl());
-      if (s.web || !s.auto || !s.boards.length || !s.hasToken) return;
+      if (autoFailed || !s.auto || !s.boards.length || !s.hasToken) return;
       const last = Math.min(...s.boards.map((b) => (s.status[b.id] || {}).lastSync || 0));
-      if (Date.now() - last >= s.auto * 60000) await pull(0, false, true);
+      if (Date.now() - last >= s.auto * 60000) { await pull(0, false, true); }
     } catch {}
   }
   setTimeout(tick, 12000); setInterval(tick, 60000);
