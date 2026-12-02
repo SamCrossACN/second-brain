@@ -330,7 +330,7 @@ async function handle(req, res) {
       while (fs.existsSync(path.join(outsDir, label)) || fs.existsSync(path.join(outsDir, label + '.md'))) label = `${base} (${++n})`;
       const outDirRel = `${assistant.REPORTS}/${label}`, outPath = `${outDirRel}/${label}.md`;
       fs.mkdirSync(B.safePath(brain, outDirRel, { write: true }), { recursive: true });
-      emit({ type: 'stage', message: `Writing the daily report for ${date}: ${act.meetings.length} meeting(s), ${act.notes.length} note(s), ${act.documents.length} document(s), ${act.tasksDone.length} task(s) done` });
+      emit({ type: 'stage', message: `Writing the daily report for ${date}: ${act.meetings.length} meeting(s), ${act.notes.length} note(s), ${act.documents.length} document(s), ${(act.jira || []).length} Jira change(s), ${act.tasksDone.length} task(s) done` });
       let ok = true;
       try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.dailyReportPrompt(state, act, outPath, { audience, instructions }), onEvent: sub2 }); }
       catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
@@ -342,13 +342,14 @@ async function handle(req, res) {
   }
 
   // ---- Jira: pull a board's tickets into notes (see lib/jira.js) ----
-  const jm = p.match(/^\/api\/brains\/([^/]+)\/jira(?:\/(test|boards|sync))?$/);
+  const jm = p.match(/^\/api\/brains\/([^/]+)\/jira(?:\/(test|boards|sync|board))?$/);
   if (jm) {
     const brain = jm[1], sub = jm[2] || '';
     B.safePath(brain, '');
     if (!sub && req.method === 'GET') return send(res, 200, jira.publicState(brain));
     if (!sub && req.method === 'PUT') return send(res, 200, jira.save(brain, await readBody(req)));
     if (sub === 'test' && req.method === 'POST') { const b = await readBody(req); try { return send(res, 200, await jira.test(brain, b)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); } }
+    if (sub === 'board' && req.method === 'GET') return send(res, 200, jira.boardData(brain, url.searchParams.get('id')));
     if (sub === 'boards' && req.method === 'POST') { const { q = '' } = await readBody(req); return send(res, 200, { boards: await jira.findBoards(brain, String(q).slice(0, 100)) }); }
     if (sub === 'sync' && req.method === 'POST') {
       const { boardId = 0, full = false } = await readBody(req);

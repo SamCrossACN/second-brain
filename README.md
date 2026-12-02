@@ -28,6 +28,8 @@ Brains live in `./brains` (override with `BRAINS_DIR=/path`). Each brain:
     Meetings/         one folder per recurring-meeting date: Talking points.md, transcripts, notes
     Reports/          daily reports, one folder per day
     .assistant.json   your meetings list, tasks and report settings
+  Jira/                          the Jira tab (created when you pull a board)
+    <Board>/          one page per ticket (PROJ-12.md), Board.md, Activity.md and Dashboard.html
 ```
 
 **Older brains are upgraded automatically.** A brain that keeps Notes, Meetings, Outputs and so on directly in its folder is
@@ -164,21 +166,27 @@ shows the full formatting; every other tool (Claude, Teams, a text editor, GitHu
 
 ## Jira as a source
 
-The **Jira** tab (third icon in the bar on the left, beside Documents and Assistant) pulls the tickets of a Jira board into the brain as notes, so chat, talking points and the daily
-report can use them. Nothing is ever written back to Jira.
+The **Jira** tab (third icon in the bar on the left, beside Documents and Assistant) pulls the tickets of Jira boards into the brain. They live in their own
+`Jira/` folder in the brain, next to `Documents/` and `Assistant/`, so nothing is added to the Documents tab. Nothing is ever written back to Jira.
 
-- **Connect:** choose Jira Cloud (your Atlassian email + an API token from id.atlassian.com → Security) or Jira Server / Data Center (a personal access
-  token), enter the address, and press **Test connection**. The token is kept in the app's own config file (owner-only), never inside the brain folder.
+- **Connect:** under *Connection and options* choose Jira Cloud (your Atlassian email + an API token from id.atlassian.com → Security) or Jira Server / Data
+  Center (a personal access token), enter the address, and press **Test connection**. The token is kept in the app's own config file (owner-only), never inside
+  the brain folder. Settings save as you change them.
 - **Boards:** search by name, or paste a board number or address, and add as many boards as you like.
-- **Pull:** each board gets a folder `Notes/Jira/<board>/` with one page per ticket (`PROJ-12.md`: status, assignee, dates, description, comments, status
-  movement and other changes), `Board.md` (counts by status and assignee, overdue, changed in the last 3 days) and `Activity.md` (status moves,
-  assignments, new tickets and comments, newest first). The pages get file IDs like any note. Later pulls only fetch tickets changed since the last one and only
-  rewrite pages whose content changed; **Full re-pull** re-reads everything. Optionally pull automatically every 15 minutes to 4 hours while the app is open.
+- **What you get per board** (in `Jira/<board>/`, shown on the tab): an **HTML dashboard** (`Dashboard.html`: totals, status breakdown, open work by person, tickets
+  created and resolved per week, open tickets by type and priority, status moves in the last 7 days, overdue, oldest and gone-quiet tickets), a
+  **Tickets** list you can filter and read (`PROJ-12.md`: status, assignee, dates, description, comments, status movement and other changes), and **Activity**
+  (`Activity.md`: status moves, assignments, new tickets and comments, newest first). The dashboard is a single self-contained file you can also open in a browser or email.
+- **Pull:** later pulls only fetch tickets changed since the last one and only rewrite pages whose content changed; the dashboard is rebuilt every pull. **Full re-pull**
+  re-reads everything. Optionally pull automatically every 15 minutes to 4 hours while the app is open.
+- **Used by the Assistant:** talking points read the board pages when they relate to the agenda, and the daily report includes the day's ticket movement.
+  Chat in the Documents tab does not read the Jira folder.
+- **Older versions** put these pages in `Documents/Notes/Jira`; they are moved to `Jira/` automatically the first time the brain is opened.
 - **Web edition:** Jira does not let web pages call it directly, so run the small relay on the same computer. It needs only Node.js (no `npm install`):
   `node scripts/jira-relay.js https://yourcompany.atlassian.net`, then enter `http://localhost:4318` as **Relay address** on the Jira tab and leave the relay
   running while you pull. It listens on that computer only, passes on read requests (`GET /rest/…`) to the one Jira site you name, and stores nothing. In
   the web edition the token is kept in this browser's storage. Automatic pulls work while the page is open (and pause after a failure until you reload).
-- These pages are overwritten on every pull: change things in Jira, not in the notes.
+- The Jira pages are overwritten on every pull: change things in Jira, not in these files.
 
 ## Web builds in Outputs (e.g. the Solution Hub)
 
