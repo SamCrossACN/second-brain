@@ -520,3 +520,10 @@ a.ref.deleted{text-decoration:line-through;opacity:.65}
 .act.on::before{content:"";position:absolute;left:-4px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--accent)}
 .act.badge::after{content:"";position:absolute;right:7px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--sunk)}
 .as-sched{margin-top:12px}.as-sched .as-h{margin-top:0}
+
+/* Jira */
+.jira-warn{padding:8px 10px;border:1px solid var(--line2);border-radius:var(--r);background:var(--accent-soft);font-size:13px;margin-bottom:10px}
+.jira-b{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.jira-b:last-child{border:0}
+.jira-b .nm{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jira-b small{color:var(--muted);font-size:12px}
+.jira-f{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px}.jira-f .nm{flex:1}
+#jiraLog{margin-top:12px;max-height:150px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:var(--bg)}

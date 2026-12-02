@@ -10,6 +10,7 @@ const { extractText } = require('./lib/extract');
 const speech = require('./lib/speech');
 const tidy = require('./lib/tidy');
 const assistant = require('./lib/assistant');
+const jira = require('./lib/jira');
 const video = require('./lib/video');
 const { execFile } = require('child_process');
 
@@ -336,6 +337,26 @@ async function handle(req, res) {
       if (!fs.existsSync(B.safePath(brain, outPath))) { ok = false; try { fs.rmdirSync(B.safePath(brain, outDirRel, { write: true })); } catch {} }
       if (ok) { try { renderBeside(brain, outPath); } catch {} }
       emit({ type: 'done', ok, path: ok ? outPath : null });
+      return res.end();
+    }
+  }
+
+  // ---- Jira: pull a board's tickets into notes (see lib/jira.js) ----
+  const jm = p.match(/^\/api\/brains\/([^/]+)\/jira(?:\/(test|boards|sync))?$/);
+  if (jm) {
+    const brain = jm[1], sub = jm[2] || '';
+    B.safePath(brain, '');
+    if (!sub && req.method === 'GET') return send(res, 200, jira.publicState(brain));
+    if (!sub && req.method === 'PUT') return send(res, 200, jira.save(brain, await readBody(req)));
+    if (sub === 'test' && req.method === 'POST') { const b = await readBody(req); try { return send(res, 200, await jira.test(brain, b)); } catch (e) { return send(res, 200, { ok: false, message: e.message }); } }
+    if (sub === 'boards' && req.method === 'POST') { const { q = '' } = await readBody(req); return send(res, 200, { boards: await jira.findBoards(brain, String(q).slice(0, 100)) }); }
+    if (sub === 'sync' && req.method === 'POST') {
+      const { boardId = 0, full = false } = await readBody(req);
+      const emit = sse(res);
+      try {
+        const results = await jira.sync(brain, { boardId: Number(boardId) || 0, full: !!full, onStage: (message) => emit({ type: 'stage', message }) });
+        emit({ type: 'done', ok: true, results });
+      } catch (e) { emit({ type: 'error', message: e.message }); emit({ type: 'done', ok: false }); }
       return res.end();
     }
   }

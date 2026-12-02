@@ -162,6 +162,21 @@ shows the full formatting; every other tool (Claude, Teams, a text editor, GitHu
   in Preview.
 - **Copy Markdown** (Preview toolbar) puts only plain Markdown text on the clipboard, for Teams or anywhere else. **Copy for Confluence** still copies rich HTML.
 
+## Jira as a source
+
+The **Jira** button (top right of the Documents tab) pulls the tickets of a Jira board into the brain as notes, so chat, talking points and the daily
+report can use them. Nothing is ever written back to Jira.
+
+- **Connect:** choose Jira Cloud (your Atlassian email + an API token from id.atlassian.com → Security) or Jira Server / Data Center (a personal access
+  token), enter the address, and press **Test connection**. The token is kept in the app's own config file (owner-only), never inside the brain folder.
+- **Boards:** search by name, or paste a board number or address, and add as many boards as you like.
+- **Pull:** each board gets a folder `Notes/Jira/<board>/` with one page per ticket (`PROJ-12.md`: status, assignee, dates, description, comments, status
+  movement and other changes), `Board.md` (counts by status and assignee, overdue, changed in the last 3 days) and `Activity.md` (status moves,
+  assignments, new tickets and comments, newest first). The pages get file IDs like any note. Later pulls only fetch tickets changed since the last one and only
+  rewrite pages whose content changed; **Full re-pull** re-reads everything. Optionally pull automatically every 15 minutes to 4 hours while the app is open.
+- **Web edition:** Jira does not let web pages call it directly, so the pull works in the Mac app only.
+- These pages are overwritten on every pull: change things in Jira, not in the notes.
+
 ## Web builds in Outputs (e.g. the Solution Hub)
 
 Any folder inside `Outputs/` that has an `index.html` is treated as a web build (a generated website). It stays where it lives, in `Outputs/`, and is
