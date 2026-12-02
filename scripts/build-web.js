@@ -39,7 +39,7 @@ function finish() {
   fs.copyFileSync(nm('turndown-plugin-gfm/dist/turndown-plugin-gfm.js'), path.join(out, 'vendor/turndown-gfm.js'));
   // paths that were absolute on the local server become relative, so the folder works under any address
   const app = path.join(out, 'app.js');
-  fs.writeFileSync(app, fs.readFileSync(app, 'utf8').replace(/'\/vendor\/drawio\//g, "'vendor/drawio/").replace(/'\/vendor\/drawio'/g, "'vendor/drawio'").replace(/DRAWIO_BASE_URL: location\.origin/g, 'DRAWIO_BASE_URL: new URL(".", document.baseURI).href.replace(/\\/$/, "")'));
+  fs.writeFileSync(app, fs.readFileSync(app, 'utf8').replace(/'\/vendor\/drawio\//g, "'vendor/drawio/").replace(/'\/vendor\/drawio'/g, "'vendor/drawio'").replace(/DRAWIO_SERVER_URL: location\.origin \+ '\/'/g, 'DRAWIO_SERVER_URL: new URL(".", document.baseURI).href').replace(/DRAWIO_BASE_URL: location\.origin/g, 'DRAWIO_BASE_URL: new URL(".", document.baseURI).href.replace(/\\/$/, "")'));
   // 3. settings and UI preferences are kept in this browser; there is no server to ask
   fs.writeFileSync(path.join(out, 'store.js'), `// UI choices (open brain, panel sizes, display settings). Kept in this browser and mirrored to the in-page config for settings the server code reads.
 window.store = (() => {

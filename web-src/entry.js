@@ -87,7 +87,7 @@ function installFetch() {
     let p; try { p = new URL(u, location.href).pathname; } catch { return real(input, init); }
     if (!p.startsWith('/api/') && !p.includes('/api/')) return real(input, init);
     const api = p.slice(p.indexOf('/api/'));
-    const url = location.origin + api + (new URL(u, location.href).search);
+    const url = 'http://localhost' + api + (new URL(u, location.href).search); // any base works: nothing goes over the network (a file:// page has no usable origin)
     if (api === '/api/settings/choose') {
       try { await pickFolder(); reloadSoon = true; setTimeout(() => location.reload(), 400); return json({ path: B.settings().root }); } catch (err) { return json({ path: null }); }
     }
@@ -177,12 +177,13 @@ async function chooseFolder() {
   return new Promise((resolve) => {
     const load = async (dir) => {
       ov.set(`<h1>Opening “${esc(dir.name)}”…</h1><p id="sbprog">Reading your files into the browser.</p><small>Nothing is uploaded. Everything stays on this computer.</small>`);
-      try { await disk.loadFolder(dir, (n) => { const p = document.getElementById('sbprog'); if (p) p.textContent = `Read ${n} files…`; }); ov.remove(); resolve(); }
+      const read = () => disk.loadFolder(dir, (n) => { const p = document.getElementById('sbprog'); if (p) p.textContent = `Read ${n} files…`; });
+      try { try { await read(); } catch { await new Promise((r) => setTimeout(r, 600)); await read(); } ov.remove(); resolve(); } // one retry: a sync client (OneDrive) can be replacing a file at that instant
       catch (err) { show('The folder could not be read: ' + err.message); }
     };
     const show = (problem) => {
       ov.set(`<h1>Second Brain</h1>
-        <p>Choose the folder that holds your brains (the folder that contains <i>Coles</i>, <i>Demo</i>, …), or a single brain folder. Your notes are read from, and saved to, that folder. Nothing is uploaded.</p>
+        <p>Choose the folder that holds your brains (the folder that contains <i>Coles</i>, <i>Demo</i>, …), or a single brain folder. Your notes are read from, and saved to, that folder. Nothing is uploaded. (Chrome and Edge do not allow a top-level folder such as Documents or Desktop: choose a folder inside it.)</p>
         ${problem ? `<p class="err">${esc(problem)}</p>` : ''}
         ${saved ? `<button class="primary" id="sbreopen">Reopen “${esc(saved.name)}”</button><button id="sbpick">Choose a different folder</button>` : '<button class="primary" id="sbpick">Choose folder</button>'}
         <p><small>Works in Microsoft Edge and Google Chrome. Your browser will ask you to allow access to the folder.</small></p>`);
