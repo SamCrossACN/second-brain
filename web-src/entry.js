@@ -84,7 +84,7 @@ function installFetch() {
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
   window.fetch = async (input, init) => {
     const u = typeof input === 'string' ? input : input && input.url;
-    let p; try { p = new URL(u, location.href).pathname; } catch { return real(input, init); }
+    let p; try { const full = new URL(u, location.href); if (full.origin !== location.origin) return real(input, init); p = full.pathname; } catch { return real(input, init); } // other sites (Jira, the relay, AI providers) go over the network untouched
     if (!p.startsWith('/api/') && !p.includes('/api/')) return real(input, init);
     const api = p.slice(p.indexOf('/api/'));
     const url = 'http://localhost' + api + (new URL(u, location.href).search); // any base works: nothing goes over the network (a file:// page has no usable origin)
