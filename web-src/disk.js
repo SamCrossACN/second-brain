@@ -51,9 +51,10 @@ async function loadFolder(dir, onProgress) {
   W.reset();
   W.load(MOUNT, { dir: true });
   rootHandle = dir; rootName = dir.name; singleBrain = null;
-  // If the chosen folder is itself one brain (has Notes/ or Project Overview.md), mount it as a brain inside the brains folder.
+  // If the chosen folder is itself one brain (has Documents/ + Assistant/, Notes/ or Project Overview.md), mount it as a brain inside the brains folder.
   const names = []; for await (const [n, h] of dir.entries()) names.push([n, h.kind]);
-  const looksLikeBrain = names.some(([n]) => n === 'Project Overview.md' || n === 'Project_Overview.md') || (names.some(([n, k]) => n === 'Notes' && k === 'directory') && names.some(([n, k]) => n === 'Outputs' && k === 'directory'));
+  const looksLikeBrain = names.some(([n]) => n === 'Project Overview.md' || n === 'Project_Overview.md') || (names.some(([n, k]) => n === 'Notes' && k === 'directory') && names.some(([n, k]) => n === 'Outputs' && k === 'directory'))
+    || (names.some(([n, k]) => n === 'Documents' && k === 'directory') && names.some(([n, k]) => n === 'Assistant' && k === 'directory'));
   if (looksLikeBrain) singleBrain = dir.name.replace(/[^A-Za-z0-9 _.-]/g, '_').replace(/^[^A-Za-z0-9]+/, '') || 'Brain';
   const base = singleBrain ? `${MOUNT}/${singleBrain}` : MOUNT;
   if (singleBrain) W.load(base, { dir: true });

@@ -299,7 +299,7 @@
     if (task.due) meta.append(h('span', 'chip' + (task.status !== 'done' && task.due < t ? ' bad' : task.due === t ? ' today' : ''), (task.due === t ? 'Today' : pretty(task.due))));
     if (task.priority === 'high') meta.append(h('span', 'chip hi', 'High'));
     if (task.notes) meta.append(h('span', 'nt', task.notes));
-    if (task.source) { const s = h('button', 'chip src', task.source.replace(/^Meetings\//, '')); s.type = 'button'; s.title = 'Open this meeting'; s.onclick = () => { const label = task.source.split('/')[1]; setOpen(false); openFile(`${task.source}/${label}.md`).catch?.(() => {}); }; meta.append(s); }
+    if (task.source) { const s = h('button', 'chip src', task.source.replace(/^(Assistant\/)?Meetings\//, '')); s.type = 'button'; s.title = 'Open this meeting'; s.onclick = () => { const label = task.source.split('/').pop(); setOpen(false); openFile(`${task.source}/${label}.md`).catch?.(() => {}); }; meta.append(s); }
     if (meta.childNodes.length) main.append(meta);
     const acts = h('div', 'as-ra'); acts.append(btn('Edit', () => { openTask = openTask === task.id ? null : task.id; draw(); }, 'ghost'), btn('✕', async () => { S.tasks = S.tasks.filter((x) => x.id !== task.id); save(); draw(); }, 'ghost danger', 'Delete task'));
     row.append(c, main, acts);
@@ -359,10 +359,10 @@
     if (reportOut) await showReport(right, reportOut, true);
     else {
       let prior = [];
-      try { const t = await api(`/api/brains/${enc(brain)}/tree`); const outs = (t.all.find((n) => n.name === 'Outputs') || { children: [] }).children; prior = outs.filter((n) => n.type === 'dir' && /^Daily Report /.test(n.name)).map((n) => n.name).sort().reverse(); } catch {}
+      try { prior = (await api(`/api/brains/${enc(brain)}/assistant/reports`)).reports.map((r) => r.name); } catch {}
       right.append(h('div', 'as-h', 'Earlier reports'));
       if (!prior.length) right.append(h('div', 'as-none big', 'Your reports will appear here. Choose a date and write your first one.'));
-      for (const n of prior.slice(0, 30)) { const b = h('button', 'as-occ', ''); b.type = 'button'; b.append(h('span', 'nm', n.replace(/^Daily Report /, ''))); b.onclick = async () => { reportOut = `Outputs/${n}/${n}.md`; draw(); }; right.append(b); }
+      for (const n of prior.slice(0, 30)) { const b = h('button', 'as-occ', ''); b.type = 'button'; b.append(h('span', 'nm', n.replace(/^Daily Report /, ''))); b.onclick = async () => { reportOut = `Assistant/Reports/${n}/${n}.md`; draw(); }; right.append(b); }
     }
   }
   async function showReport(right, p, fresh) {

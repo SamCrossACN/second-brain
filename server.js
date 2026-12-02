@@ -28,7 +28,7 @@ function inlineAssets(html, htmlFull, brain) {
     if (!u || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(u)) return null;
     let rel; try { rel = decodeURIComponent(u.split(/[?#]/)[0]); } catch { return null; }
     const f = path.resolve(dir, rel);
-    try { B.safePath(brain, path.relative(B.brainDir(brain), f)); const st = fs.statSync(f); return st.isFile() && st.size <= maxBytes ? f : null; } catch { return null; }
+    try { const d = B.brainDir(brain); B.safePath(brain, f.startsWith(d + path.sep) ? path.relative(d, f) : path.relative(B.brainRoot(brain), f)); const st = fs.statSync(f); return st.isFile() && st.size <= maxBytes ? f : null; } catch { return null; }
   };
   const attr = (tag, name) => { const m = tag.match(new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')', 'i')); return m ? (m[1] !== undefined ? m[1] : m[2]) : null; };
   html = html.replace(/<link\b[^>]*>/gi, (tag) => {
@@ -92,6 +92,12 @@ function renderOutputs(brain, only) {
     made.push('Outputs/' + f.replace(/\.md$/i, '.html'));
   }
   return made;
+}
+
+// Render one markdown file to an .html page beside it (used for the Assistant's reports).
+function renderBeside(brain, rel) {
+  const md = B.safePath(brain, rel, { write: true });
+  fs.writeFileSync(md.replace(/\.md$/i, '.html'), renderPage(fs.readFileSync(md, 'utf8'), path.basename(md, '.md').replace(/_/g, ' '), { refs: B.refTable(brain) }));
 }
 
 // Extract text / video frames / speech for an uploaded file. Returns the sidecar path (or null).
@@ -174,17 +180,17 @@ For each document: read the changed notes, then edit the document IN PLACE with 
   try { renderOutputs(brain, outs.map((o) => o.slice('Outputs/'.length))); } catch {}
 }
 
-async function streamClaude(req, res, brain, prompt, sessionKey, systemExtra) {
+async function streamClaude(req, res, brain, prompt, sessionKey, systemExtra, opts = {}) {
   try { B.ensureStructure(B.brainDir(brain), brain); B.syncIndex(brain); } catch {}
-  try { return await streamClaudeRun(req, res, brain, prompt, sessionKey, systemExtra); }
+  try { return await streamClaudeRun(req, res, brain, prompt, sessionKey, systemExtra, opts); }
   finally { try { B.syncIndex(brain); } catch {} } // pick up whatever Claude created, moved or deleted
 }
-async function streamClaudeRun(req, res, brain, prompt, sessionKey, systemExtra) {
+async function streamClaudeRun(req, res, brain, prompt, sessionKey, systemExtra, opts = {}) {
   const emit = sse(res);
   const avail = llm.check(CLAUDE_BIN);
   if (!avail.ok) { emit({ type: 'error', message: avail.message }); return res.end(); }
-  const cwd = B.brainDir(brain);
-  B.ensureStructure(cwd, brain);
+  const cwd = opts.root ? B.brainRoot(brain) : B.brainDir(brain); // the Assistant works from the whole brain (Documents/ + Assistant/)
+  B.ensureStructure(B.brainDir(brain), brain);
   let child;
   let finished = false;
   res.on('close', () => { if (!finished && child) child.kill(); });
@@ -273,39 +279,40 @@ async function handle(req, res) {
     if (!sub && req.method === 'GET') return send(res, 200, assistant.load(brain));
     if (!sub && req.method === 'PUT') return send(res, 200, assistant.save(brain, await readBody(req)));
     if (sub === 'activity' && req.method === 'GET') return send(res, 200, assistant.activity(brain, url.searchParams.get('date') || ''));
+    if (sub === 'reports' && req.method === 'GET') {
+      const dir = B.safePath(brain, assistant.REPORTS); let names = [];
+      try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && fs.existsSync(path.join(dir, e.name, e.name + '.md'))).map((e) => e.name).sort().reverse(); } catch {}
+      return send(res, 200, { reports: names.map((n) => ({ name: n, path: `${assistant.REPORTS}/${n}/${n}.md` })) });
+    }
     if (sub === 'occurrence') {
       const q = req.method === 'GET' ? { seriesId: url.searchParams.get('seriesId'), date: url.searchParams.get('date'), create: false } : { ...(await readBody(req)), create: true };
       const series = assistant.findSeries(assistant.load(brain), q.seriesId);
       if (!series) throw B.httpError(404, 'That meeting is not in your list');
-      const o = assistant.occurrence(brain, series, q.date, q.create);
-      if (q.create) B.syncIndex(brain);
-      return send(res, 200, o);
+      return send(res, 200, assistant.occurrence(brain, series, q.date, q.create));
     }
     if (sub === 'talking-points' && req.method === 'POST') {
       const { seriesId, date } = await readBody(req);
       const state = assistant.load(brain), series = assistant.findSeries(state, seriesId);
       if (!series) throw B.httpError(404, 'That meeting is not in your list');
       const occ = assistant.occurrence(brain, series, date, true);
-      B.syncIndex(brain);
       const emit = sse(res), sub2 = (e) => emit(e); sub2.attach = () => {};
       const a = llm.check(CLAUDE_BIN);
       if (!a.ok) { emit({ type: 'error', message: a.message }); emit({ type: 'done', ok: false }); return res.end(); }
       emit({ type: 'stage', message: `Preparing talking points for "${series.name}" on ${date}` });
       let ok = true;
-      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt: assistant.talkingPointsPrompt(brain, state, series, date, occ), onEvent: sub2 }); }
+      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.talkingPointsPrompt(brain, state, series, date, occ), onEvent: sub2 }); }
       catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
       const o = assistant.occurrence(brain, series, date, false);
-      try { B.syncIndex(brain); } catch {}
       emit({ type: 'done', ok: ok && !!o.talking, path: o.talking, folder: o.folder });
       return res.end();
     }
     if (sub === 'extract-tasks' && req.method === 'POST') {
       const { folder } = await readBody(req);
-      if (typeof folder !== 'string' || !/^Meetings\/[^/]+$/.test(folder) || !fs.existsSync(B.safePath(brain, folder))) throw B.httpError(400, 'Meeting not found');
+      if (typeof folder !== 'string' || !/^Assistant\/Meetings\/[^/]+$/.test(folder) || !fs.existsSync(B.safePath(brain, folder))) throw B.httpError(400, 'Meeting not found');
       const a = llm.check(CLAUDE_BIN); if (!a.ok) throw B.httpError(400, a.message);
       let text = '', final = '';
       const onEvent = (e) => { if (e.type === 'text') text += e.text; else if (e.type === 'result' && e.text) final = e.text; }; onEvent.attach = () => {};
-      await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt: assistant.extractTasksPrompt(assistant.load(brain), folder), onEvent, rules: { denyWrite: true } });
+      await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.extractTasksPrompt(assistant.load(brain), folder), onEvent, rules: { denyWrite: true } });
       return send(res, 200, { items: assistant.parseItems(final || text) });
     }
     if (sub === 'daily-report' && req.method === 'POST') {
@@ -316,17 +323,18 @@ async function handle(req, res) {
       if (B.uiState().refNotes === '0') return fail('The daily report is built from your notes and meetings, but "Reference Notes in Output content" is turned off in Settings. Turn it on to create a report.');
       const state = assistant.load(brain), act = assistant.activity(brain, date);
       B.ensureStructure(B.brainDir(brain), brain);
-      const outsDir = B.safePath(brain, 'Outputs', { write: true });
+      const outsDir = B.safePath(brain, assistant.REPORTS, { write: true });
+      fs.mkdirSync(outsDir, { recursive: true });
       const base = B.cleanName(`Daily Report ${date}`); let label = base, n = 1;
       while (fs.existsSync(path.join(outsDir, label)) || fs.existsSync(path.join(outsDir, label + '.md'))) label = `${base} (${++n})`;
-      const outDirRel = `Outputs/${label}`, outPath = `${outDirRel}/${label}.md`;
+      const outDirRel = `${assistant.REPORTS}/${label}`, outPath = `${outDirRel}/${label}.md`;
       fs.mkdirSync(B.safePath(brain, outDirRel, { write: true }), { recursive: true });
       emit({ type: 'stage', message: `Writing the daily report for ${date}: ${act.meetings.length} meeting(s), ${act.notes.length} note(s), ${act.documents.length} document(s), ${act.tasksDone.length} task(s) done` });
       let ok = true;
-      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt: assistant.dailyReportPrompt(state, act, outPath, { audience, instructions }), onEvent: sub2 }); }
+      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.dailyReportPrompt(state, act, outPath, { audience, instructions }), onEvent: sub2 }); }
       catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
       if (!fs.existsSync(B.safePath(brain, outPath))) { ok = false; try { fs.rmdirSync(B.safePath(brain, outDirRel, { write: true })); } catch {} }
-      if (ok) { try { renderOutputs(brain, [outPath.slice('Outputs/'.length)]); } catch {} B.syncIndex(brain); }
+      if (ok) { try { renderBeside(brain, outPath); } catch {} }
       emit({ type: 'done', ok, path: ok ? outPath : null });
       return res.end();
     }
@@ -362,7 +370,7 @@ async function handle(req, res) {
       B.syncIndex(brain);
       return send(res, 200, { folder, label });
     }
-    const okFolder = (f) => typeof f === 'string' && /^Meetings\/[^/]+$/.test(f) && fs.existsSync(B.safePath(brain, f)) && fs.statSync(B.safePath(brain, f)).isDirectory();
+    const okFolder = (f) => typeof f === 'string' && /^(Assistant\/)?Meetings\/[^/]+$/.test(f) && fs.existsSync(B.safePath(brain, f)) && fs.statSync(B.safePath(brain, f)).isDirectory();
     if (sub === 'file' && req.method === 'PUT') {
       // raw body streamed to disk: recordings can be large
       const folder = url.searchParams.get('folder');
@@ -390,16 +398,17 @@ async function handle(req, res) {
       if (!okFolder(folder)) throw B.httpError(400, 'Meeting not found');
       const label = path.basename(folder), notes = `${folder}/${label}.md`;
       const exists = fs.existsSync(B.safePath(brain, notes));
+      const asst = folder.startsWith('Assistant/'), P = asst ? 'Documents/' : ''; // Assistant meetings are worked on from the whole brain
       let prompt = `MEETING NOTES TASK. Write the meeting notes for "${folder}".
 
-1. List every file in "${folder}" and read them all. Transcripts (.txt, .vtt, .srt, .md, .pdf) can be read directly. For Word/other documents and videos a ".extracted.txt" sits beside the original: read it (for videos it lists sampled frame images: read those too). Audio recordings (.m4a, .mp3, .wav ...) and videos are transcribed automatically on this Mac: read the ".extracted.txt" beside them (it can contain recognition mistakes, so cross-check names against "Project Overview.md" and flag anything doubtful). If a recording has no transcript (it says it could not be transcribed), say so clearly in the notes instead of guessing, and do not treat an audio file you cannot read as content.
-2. Read "Project Overview.md" for context (names, roles, terminology).
+1. List every file in "${folder}" and read them all. Transcripts (.txt, .vtt, .srt, .md, .pdf) can be read directly. For Word/other documents and videos a ".extracted.txt" sits beside the original: read it (for videos it lists sampled frame images: read those too). Audio recordings (.m4a, .mp3, .wav ...) and videos are transcribed automatically on this Mac: read the ".extracted.txt" beside them (it can contain recognition mistakes, so cross-check names against "${P}Project Overview.md" and flag anything doubtful). If a recording has no transcript (it says it could not be transcribed), say so clearly in the notes instead of guessing, and do not treat an audio file you cannot read as content.
+2. Read "${P}Project Overview.md" for context (names, roles, terminology).
 3. ${exists ? `"${notes}" already exists: update it with anything new from the sources and keep any edits the user made.` : `Create "${notes}".`} Use this structure: "# <meeting name>" (without the number code), then Date, Attendees, Summary (3-5 lines), Key discussion points, Decisions, Action items (a table: Owner | Action | Due), Open questions, Sources (the file names). Use only what the sources say; write "TBC" where something is unknown. Do not invent attendees, dates or decisions.
-4. Do not modify or delete the uploaded source files.${updateNotes ? `\n5. Then record the lasting facts, decisions and actions in the right notes under Notes/ (search first, prefer updating an existing note; use plain file names, no codes), and link back to the meeting notes.` : '\n5. Do not change anything outside this meeting folder.'}
+4. Do not modify or delete the uploaded source files.${updateNotes ? `\n5. Then record the lasting facts, decisions and actions in the right notes under ${P}Notes/ (search first, prefer updating an existing note; use plain file names, no codes), and link back to the meeting notes.` : '\n5. Do not change anything outside this meeting folder.'}
 ${instructions ? `\nExtra instructions from the user:\n${String(instructions).slice(0, 4000)}\n` : ''}
 When done, reply with two or three sentences: what you wrote and any gaps (for example "audio only, no transcript").`;
       if (updateNotes) prompt += NOTE_RULE;
-      await streamClaude(req, res, brain, prompt, null);
+      await streamClaude(req, res, brain, prompt, null, asst ? assistant.SYSTEM_EXTRA : undefined, { root: asst });
       return res.end();
     }
   }
@@ -488,7 +497,7 @@ When done, reply with two or three sentences: what you wrote and any gaps (for e
         prompt += `\n\n[The user attached ${attachments.length} file(s), saved in this brain. Read them with the Read tool before answering (images and PDFs can be read directly; for long PDFs read in page ranges). Analyse the content, update the relevant notes, and link to the attachment from the note, e.g. [name](Attachments/file.ext).]\n${lines.join('\n')}`;
       }
       let openFile = '';
-      if (file) {
+      if (file && !/^Assistant\//.test(file)) {
         if (!/^(Project Overview\.md|(Notes|Meetings|Outputs|Templates)\/.+\.(md|markdown|txt))$/i.test(file) || !fs.existsSync(B.safePath(brain, file))) throw B.httpError(400, 'That file is not available');
         openFile = file;
         prompt += `\n\n[The user has "${file}" open in the editor. Treat it as the document they mean by "this", "it" or "here" unless they clearly mean something else. Read it first. When they ask for changes, edit THAT file in place with the Edit tool (smallest change that does the job, everything else untouched). Do not create a copy.]`;

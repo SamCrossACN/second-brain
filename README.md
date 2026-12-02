@@ -15,15 +15,25 @@ Brains live in `./brains` (override with `BRAINS_DIR=/path`). Each brain:
 
 ```
 <Brain>/
-  Project Overview.md
-  Notes/            working notes (you + Claude), any folders you like, plain names
-  Templates/        Markdown templates used by Build Document
-  Meetings/         one folder per meeting: uploaded transcripts/recordings plus the
-                    generated notes (audio/video is transcribed on-device; needs macOS 26+;
-                    the Meetings dialog can record from the mic)
-  Outputs/          finished documents: "High Level Design.md" + ".html"
-  Index/            Files.csv and Folders.csv: the file index (generated, read-only)
+  Documents/                     the Documents tab
+    Project Overview.md
+    Notes/            working notes (you + Claude), any folders you like, plain names
+    Templates/        Markdown templates used by Build Document
+    Meetings/         one folder per meeting: uploaded transcripts/recordings plus the
+                      generated notes (audio/video is transcribed on-device; needs macOS 26+;
+                      the Meetings dialog can record from the mic)
+    Outputs/          finished documents: "High Level Design.md" + ".html"
+    Index/            Files.csv and Folders.csv: the file index (generated, read-only)
+  Assistant/                     the Assistant tab
+    Meetings/         one folder per recurring-meeting date: Talking points.md, transcripts, notes
+    Reports/          daily reports, one folder per day
+    .assistant.json   your meetings list, tasks and report settings
 ```
+
+**Older brains are upgraded automatically.** A brain that keeps Notes, Meetings, Outputs and so on directly in its folder is
+tidied the first time it is opened: everything is *moved* (not copied or deleted) into `Documents/`, and the meeting folders and daily
+reports the Assistant had made move into `Assistant/Meetings` and `Assistant/Reports`. Paths in this README are relative to `Documents/`
+unless they start with `Assistant/`.
 
 ### File index
 
@@ -198,7 +208,7 @@ For computers where apps cannot be installed. The same app runs entirely in the 
 
 The **Assistant** button in the top bar opens a section for the running of your week. It works in the Mac app and the browser edition, with whichever AI you have connected.
 
-- **Meetings:** add a recurring meeting (days, time, how often, attendees and a standing agenda). The list shows the last week and the next two. Pick a meeting date to **Prepare talking points**: the assistant reads your project overview, the notes of the earlier meetings of that series, recent notes that touch the agenda and your open tasks, then writes `Meetings/<name> <date>/Talking points.md`. After the meeting, drop in the transcript and/or recording and choose **Upload and write notes**: the notes are written into the same meeting folder, organised by your agenda. Each meeting also has **How I want the talking points structured**: your own instructions (sections, length, tables, what to lead with) replace the default layout for that meeting. **Add action items to my tasks** lists the action items in the notes so you can choose which become tasks. For a one-off meeting use the existing Meetings button.
+- **Meetings:** add a recurring meeting (days, time, how often, attendees and a standing agenda). The list shows the last week and the next two. Pick a meeting date to **Prepare talking points**: the assistant reads your project overview, the notes of the earlier meetings of that series, recent notes that touch the agenda and your open tasks, then writes `Assistant/Meetings/<name> <date>/Talking points.md`. After the meeting, drop in the transcript and/or recording and choose **Upload and write notes**: the notes are written into the same meeting folder, organised by your agenda. Each meeting also has **How I want the talking points structured**: your own instructions (sections, length, tables, what to lead with) replace the default layout for that meeting. **Add action items to my tasks** lists the action items in the notes so you can choose which become tasks. For a one-off meeting use the existing Meetings button.
 - **Tasks:** a simple to-do list with due dates and priority, grouped into overdue, today, next 7 days, later and no date. Completed tasks are kept (collapsed) so the daily report can mention them.
-- **Daily report:** choose a date and the assistant summarises that day's meetings, notes, documents and completed tasks (plus what is overdue or due in the next 7 days) into a one-page report written to `Outputs/Daily Report <date>/`. **Copy for email** puts it on the clipboard formatted for Outlook or Teams. Audience and standing instructions are remembered. **Schedule:** switch on "Write the report automatically", pick a time (e.g. 4:30 PM) and the days, and the report is written for you at that time. It runs for every brain that has a schedule, while Second Brain is open (any section). If the app was closed at that time, the report is written the next time you open it that day. A badge on the Assistant icon and a notice tell you when it is ready; switching the schedule on after the time has passed starts from the next scheduled day. The report is skipped, with a message, when **Reference Notes in Output content** is switched off in Settings, because it is built from your notes.
+- **Daily report:** choose a date and the assistant summarises that day's meetings, notes, documents and completed tasks (plus what is overdue or due in the next 7 days) into a one-page report written to `Assistant/Reports/Daily Report <date>/`. **Copy for email** puts it on the clipboard formatted for Outlook or Teams. Audience and standing instructions are remembered. **Schedule:** switch on "Write the report automatically", pick a time (e.g. 4:30 PM) and the days, and the report is written for you at that time. It runs for every brain that has a schedule, while Second Brain is open (any section). If the app was closed at that time, the report is written the next time you open it that day. A badge on the Assistant icon and a notice tell you when it is ready; switching the schedule on after the time has passed starts from the next scheduled day. The report is skipped, with a message, when **Reference Notes in Output content** is switched off in Settings, because it is built from your notes.
 - **Where things are kept:** your meetings list, tasks and report settings live in a hidden `.assistant.json` in the brain, so they travel with it and never show up as notes. Everything the AI writes is an ordinary file in Meetings or Outputs. Set your name (top right of the Assistant) so talking points and reports are written as you.
