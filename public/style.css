@@ -518,3 +518,5 @@ a.ref.deleted{text-decoration:line-through;opacity:.65}
 .act:hover{color:var(--ink);background:var(--hover)}
 .act.on{color:var(--ink)}
 .act.on::before{content:"";position:absolute;left:-4px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--accent)}
+.act.badge::after{content:"";position:absolute;right:7px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--sunk)}
+.as-sched{margin-top:12px}.as-sched .as-h{margin-top:0}

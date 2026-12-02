@@ -90,7 +90,7 @@
   }
   function setOpen(on) {
     const app = $('#app'); app.classList.toggle('asst-on', on); root.classList.toggle('hidden', !on); $('#actAsst').classList.toggle('on', on); $('#actDocs').classList.toggle('on', !on);
-    store.setItem('asOpen', on ? '1' : '0');
+    store.setItem('asOpen', on ? '1' : '0'); if (on) $('#actAsst').classList.remove('badge');
     if (on) draw(); else if (typeof refreshTree === 'function') refreshTree();
   }
   $('#actDocs').onclick = () => { if (!root.classList.contains('hidden')) setOpen(false); };
@@ -122,7 +122,7 @@
       }
       left.append(g);
     }
-    const mh = h('div', 'as-h row', ''); mh.append(h('span', '', 'Recurring meetings'), h('span', 'spacer'), btn('+ Add', () => { editing = { new: true, s: { id: uid('m'), name: '', days: [1], time: '09:00', duration: 30, every: 1, start: t, attendees: '', agenda: '' } }; sel = null; draw(); }, 'primary'));
+    const mh = h('div', 'as-h row', ''); mh.append(h('span', '', 'Recurring meetings'), h('span', 'spacer'), btn('+ Add', () => { editing = { new: true, s: { id: uid('m'), name: '', days: [1], time: '09:00', duration: 30, every: 1, start: t, attendees: '', agenda: '', instructions: '' } }; sel = null; draw(); }, 'primary'));
     left.append(mh);
     for (const s of S.series) {
       const r = h('div', 'as-ser');
@@ -148,14 +148,15 @@
     const every = document.createElement('select'); for (const [v, l] of [[1, 'Every week'], [2, 'Every 2 weeks'], [4, 'Every 4 weeks']]) { const o = h('option', '', l); o.value = v; every.append(o); } every.value = s.every || 1;
     const start = input(s.start, '', 'date');
     const who = area(s.attendees, 'Names of the people who usually attend', 2), agenda = area(s.agenda, 'The standing agenda, one item per line. Add anything specific for the next meeting too.', 9);
+    const ins = area(s.instructions, 'e.g. One section per attendee. Start with a 3-line summary. Put decisions I need at the top. Keep each point to one line. Use a table for the risks.', 5);
     right.append(field('Name', name), field('Days', days));
     const row = h('div', 'as-row2'); row.append(field('Time', time), field('Length (minutes)', dur), field('Repeats', every), field('Counting from', start, 'Matters for fortnightly or 4-weekly meetings')); right.append(row);
-    right.append(field('Attendees', who), field('Agenda', agenda, 'The assistant turns this into talking points, using your notes and the last meetings.'));
+    right.append(field('Attendees', who), field('Agenda', agenda, 'The assistant turns this into talking points, using your notes and the last meetings.'), field('How I want the talking points structured', ins, 'Optional. Your instructions replace the default layout for this meeting. Leave empty to use the standard one.'));
     const acts = h('div', 'as-acts');
     acts.append(btn('Cancel', () => { editing = null; draw(); }), h('span', 'spacer'), btn('Save meeting', () => {
       if (!name.value.trim()) return toast('Give the meeting a name', true);
       if (!s.days.length) return toast('Choose at least one day', true);
-      Object.assign(s, { name: name.value.trim(), time: time.value || '09:00', duration: Number(dur.value) || 0, every: Number(every.value), start: start.value || todayStr(), attendees: who.value, agenda: agenda.value });
+      Object.assign(s, { name: name.value.trim(), time: time.value || '09:00', duration: Number(dur.value) || 0, every: Number(every.value), start: start.value || todayStr(), attendees: who.value, agenda: agenda.value, instructions: ins.value });
       const i = S.series.findIndex((x) => x.id === s.id); if (i >= 0) S.series[i] = s; else S.series.push(s);
       editing = null; save(); draw();
     }, 'primary'));
@@ -174,6 +175,7 @@
     // ---- before: talking points ----
     const before = h('div', 'as-card');
     before.append(h('div', 'as-h', 'Before the meeting: talking points'));
+    if (s.instructions && s.instructions.trim()) before.append(h('div', 'as-sub', 'Using your own structure for these talking points. Edit the meeting to change it.'));
     if (!s.agenda.trim()) before.append(h('div', 'as-warn', 'This meeting has no agenda yet. The assistant will work from earlier meetings and your notes. Edit the meeting to add one for better results.'));
     const out = h('div', 'as-md hidden'), tlog = logBox();
     const show = async (p) => { out.classList.remove('hidden'); out.innerHTML = await renderMd(await readFile(p)); };
@@ -339,6 +341,7 @@
       } catch (e) { act.replaceChildren(h('div', 'as-warn', e.message)); }
     };
     date.onchange = () => { reportDate = date.value || todayStr(); loadAct(); }; loadAct();
+    left.append(scheduleCard());
     const rlog = logBox(), go = btn('Write daily report', async () => {
       if (busy) return; busy = true; go.disabled = true; pauseAuto(true); rlog.textContent = '';
       S.report = { audience: audience.value, recipients: recip.value, instructions: instr.value }; save();
@@ -346,7 +349,7 @@
       let done = null;
       try { await stream(url('/daily-report'), { date: date.value || todayStr(), audience: audience.value, instructions: instr.value }, (e) => { runEvents(rlog)(e); if (e.type === 'done') done = e; }); } catch (e) { rlog.add('✖ ' + e.message); }
       busy = false; go.disabled = false; pauseAuto(false);
-      if (done && done.ok && done.path) { reportOut = done.path; await refreshTree(); }
+      if (done && done.ok && done.path) { reportOut = done.path; await refreshTree(); if ((date.value || todayStr()) === todayStr()) { S.report.schedule.lastRun = todayStr(); S.report.schedule.lastStatus = 'Written by hand'; save(); } }
       draw();
     }, 'primary');
     left.append(h('div', 'as-acts'), go, rlog);
@@ -372,6 +375,73 @@
     right.append(h('div', 'as-sub', fresh ? '✔ Saved to ' + p : p), bar);
     const view = h('div', 'as-md as-paper'); view.innerHTML = html; right.append(view);
   }
+
+  // ---------- scheduled daily report ----------
+  // While the app is open (any section, any brain) a timer checks each brain's schedule. At the set time on a chosen day the report for
+  // that day is written automatically. If the app was closed at that time, it is written when you next open the app that day.
+  function scheduleCard() {
+    const sc = S.report.schedule, card = h('div', 'as-card as-sched');
+    const on = document.createElement('input'); on.type = 'checkbox'; on.checked = sc.enabled;
+    const head = h('label', 'check'); head.append(on, h('span', '', 'Write the report automatically'));
+    const time = input(sc.time, '', 'time'); time.disabled = !sc.enabled;
+    const days = h('div', 'as-days');
+    DAY_NAMES.forEach((n, i) => { const b = h('button', 'as-dow' + (sc.days.includes(i) ? ' on' : ''), n); b.type = 'button'; b.onclick = () => { sc.days = sc.days.includes(i) ? sc.days.filter((x) => x !== i) : [...sc.days, i].sort(); b.classList.toggle('on'); changed(); }; days.append(b); });
+    const note = h('div', 'as-sub');
+    const text = () => {
+      if (!sc.enabled) return 'Off. Turn it on to have the report written for you at a set time.';
+      const last = sc.lastRun ? ` Last run: ${pretty(sc.lastRun)}${sc.lastStatus ? ' (' + sc.lastStatus + ')' : ''}.` : '';
+      return `Runs at ${clock(sc.time)} on ${sc.days.length ? sc.days.map((d) => DAY_NAMES[d]).join(', ') : 'no days'} for this brain, using the audience and instructions above. It only runs while Second Brain is open; if it was closed at that time the report is written when you next open it that day.${last}`;
+    };
+    note.textContent = text();
+    const changed = () => {
+      sc.enabled = on.checked; sc.time = time.value || '16:30'; time.disabled = !sc.enabled;
+      // switching it on (or moving the time) after today's time has passed starts from tomorrow instead of firing straight away
+      const now = new Date(), today = ymd(now);
+      if (sc.enabled && sc.days.includes(now.getDay()) && `${pad(now.getHours())}:${pad(now.getMinutes())}` >= sc.time && sc.lastRun !== today) { sc.lastRun = today; sc.lastStatus = 'starts next scheduled day'; }
+      note.textContent = text(); save(); sched.cache.set(brain, JSON.parse(JSON.stringify(sc))); };
+    on.onchange = changed; time.onchange = changed;
+    card.append(h('div', 'as-h', 'Schedule'), head, field('Time', time), field('On', days), note);
+    return card;
+  }
+  const sched = { cache: new Map(), fetched: 0, running: false };
+  async function refreshSchedules() {
+    sched.fetched = Date.now();
+    let names = []; try { names = (await api('/api/brains')).brains; } catch { return; }
+    sched.cache.clear();
+    for (const n of names) { try { const st = await api(`/api/brains/${enc(n)}/assistant`); sched.cache.set(n, st.report.schedule); } catch {} }
+    if (S && loadedBrain === brain) sched.cache.set(brain, S.report.schedule);
+  }
+  async function runScheduled(name, today) {
+    sched.running = true;
+    const here = name === brain;
+    let st; try { st = await api(`/api/brains/${enc(name)}/assistant`); } catch { sched.running = false; return; }
+    let done = null, err = '';
+    if (here) pauseAuto(true);
+    try { await stream(`/api/brains/${enc(name)}/assistant/daily-report`, { date: today, audience: st.report.audience, instructions: st.report.instructions }, (e) => { if (e.type === 'done') done = e; else if (e.type === 'error') err = e.message; }); }
+    catch (e) { err = e.message; }
+    if (here) pauseAuto(false);
+    const ok = !!(done && done.ok && done.path);
+    st.report.schedule.lastRun = today; st.report.schedule.lastStatus = ok ? 'written automatically' : 'failed: ' + (err || 'no report was produced').slice(0, 120);
+    try { await api(`/api/brains/${enc(name)}/assistant`, { method: 'PUT', body: st }); } catch {}
+    sched.cache.set(name, st.report.schedule);
+    if (here && S && loadedBrain === name) { S.report.schedule = st.report.schedule; if (ok) reportOut = done.path; await refreshTree(); }
+    sched.running = false;
+    if (ok) { toast(`Daily report for ${name} is ready (${pretty(today)})`); $('#actAsst').classList.add('badge'); }
+    else toast(`Scheduled daily report for ${name} failed: ${err || 'no report was produced'}`, true);
+    if (!root.classList.contains('hidden') && tab === 'report') draw();
+  }
+  async function tick() {
+    if (sched.running || busy) return;
+    try {
+      if (Date.now() - sched.fetched > 300000) await refreshSchedules();
+      const now = new Date(), today = ymd(now), hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      for (const [name, sc] of sched.cache) {
+        if (!sc || !sc.enabled || sc.lastRun === today || !sc.days.includes(now.getDay()) || hm < sc.time) continue;
+        await runScheduled(name, today); break;
+      }
+    } catch {}
+  }
+  setTimeout(tick, 8000); setInterval(tick, 30000);
 
   window.sbAssistant = { open: () => setOpen(true) };
 })();
