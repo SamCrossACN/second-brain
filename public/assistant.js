@@ -88,15 +88,22 @@
     const body = shell();
     ({ meetings: drawMeetings, tasks: drawTasks, report: drawReport })[tab](body);
   }
-  function setOpen(on) {
-    const app = $('#app'); app.classList.toggle('asst-on', on); root.classList.toggle('hidden', !on); $('#actAsst').classList.toggle('on', on); $('#actDocs').classList.toggle('on', !on);
-    store.setItem('asOpen', on ? '1' : '0'); if (on) $('#actAsst').classList.remove('badge');
-    if (on) draw(); else if (typeof refreshTree === 'function') refreshTree();
-  }
-  $('#actDocs').onclick = () => { if (!root.classList.contains('hidden')) setOpen(false); };
-  $('#actAsst').onclick = () => { if (root.classList.contains('hidden')) setOpen(true); };
+  // The activity bar switches between views (Documents, Assistant, Jira). Each view registers how to open and close itself.
+  const V = window.sbViews = window.sbViews || { cur: 'docs', reg: {}, show(name) {
+    if (!V.reg[name] || V.cur === name) return;
+    const prev = V.reg[V.cur]; if (prev && prev.close) prev.close();
+    V.cur = name; const next = V.reg[name]; if (next.open) next.open();
+    for (const k of Object.keys(V.reg)) { const b = document.getElementById('act' + k[0].toUpperCase() + k.slice(1)); if (b) b.classList.toggle('on', k === name); }
+    store.setItem('view', name);
+  } };
+  V.reg.docs = { open() { if (typeof refreshTree === 'function') refreshTree(); }, close() {} };
+  V.reg.asst = { open() { $('#app').classList.add('asst-on'); root.classList.remove('hidden'); $('#actAsst').classList.remove('badge'); draw(); }, close() { $('#app').classList.remove('asst-on'); root.classList.add('hidden'); } };
+  const setOpen = (on) => V.show(on ? 'asst' : 'docs'); // used by links inside the Assistant that jump to a file
+  $('#actDocs').onclick = () => V.show('docs');
+  $('#actAsst').onclick = () => V.show('asst');
   $('#brainSelect').addEventListener('change', () => { S = null; sel = null; editing = null; if (!root.classList.contains('hidden')) setTimeout(draw, 200); });
-  if (store.getItem('asOpen') === '1') setTimeout(() => setOpen(true), 400);
+  // Jira (jira.js) registers after this file, so the saved view is restored from there
+  window.sbRestoreView = () => { const v = store.getItem('view') || (store.getItem('asOpen') === '1' ? 'asst' : 'docs'); if (v !== 'docs') V.show(v); };
 
   // =====================================================================================
   // Meetings

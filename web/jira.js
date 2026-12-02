@@ -1,7 +1,7 @@
 // Jira as a source: connection settings, board list and pulling (see lib/jira.js). Loaded after app.js.
 (() => {
   const $j = (id) => document.getElementById(id);
-  const dlg = $j('jiraDlg');
+  const root = $j('jira'), V = window.sbViews;
   let C = null, busy = false, autoFailed = false;
   const jurl = (s = '') => `/api/brains/${enc(brain)}/jira${s}`;
   const ago = (ms) => { if (!ms) return 'never pulled'; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'pulled just now' : m < 60 ? `pulled ${m} min ago` : m < 1440 ? `pulled ${Math.round(m / 60)} h ago` : `pulled ${Math.round(m / 1440)} days ago`; };
@@ -25,7 +25,7 @@
       const name = el('div', 'nm', b.name || `Board ${b.id}`); name.append(el('br'), el('small', '', `${st.count ? st.count + ' tickets, ' : ''}${ago(st.lastSync)}`));
       const mk = (label, fn, cls = '') => { const x = el('button', 'btn small ' + cls, label); x.type = 'button'; x.onclick = fn; return x; };
       row.append(name);
-      if (st.count) row.append(mk('Open', () => { dlg.close(); openFile(`${st.folder}/Board.md`).catch?.(() => {}); }));
+      if (st.count) row.append(mk('Open', () => { V.show('docs'); openFile(`${st.folder}/Board.md`).catch?.(() => {}); }));
       row.append(mk('Pull', () => pull(b.id)), mk('Remove', async () => { C.boards = C.boards.filter((x) => x.id !== b.id); await persist(); drawBoards(); }, 'ghost'));
       box.append(row);
     }
@@ -70,8 +70,13 @@
     finally { busy = false; $j('jiraPull').disabled = $j('jiraFull').disabled = false; }
   }
 
-  $j('jiraBtn').onclick = async () => { if (!brain) return; try { await load(); $j('jiraLog').classList.add('hidden'); $j('jiraFound').replaceChildren(); $j('jiraTestMsg').textContent = ''; dlg.showModal(); } catch (e) { toast(e.message, true); } };
-  $j('jiraClose').onclick = async () => { try { await persist(); } catch {} dlg.close(); };
+  // the page is drawn when the Jira tab opens (and again when the brain changes)
+  async function open() { if (!brain) { $j('jiraBoards').replaceChildren(el('div', 'muted', 'Create or choose a brain first.')); return; } try { await load(); $j('jiraFound').replaceChildren(); $j('jiraTestMsg').textContent = ''; } catch (e) { toast(e.message, true); } }
+  V.reg.jira = { open() { $('#app').classList.add('jira-on'); root.classList.remove('hidden'); open(); }, close() { $('#app').classList.remove('jira-on'); root.classList.add('hidden'); } };
+  $('#actJira').onclick = () => V.show('jira');
+  $('#brainSelect').addEventListener('change', () => { C = null; if (V.cur === 'jira') setTimeout(open, 200); });
+  // settings are saved as soon as a field changes
+  for (const id of ['jiraType', 'jiraUrl', 'jiraEmail', 'jiraToken', 'jiraRelay', 'jiraAuto', 'jiraDays']) $j(id).addEventListener('change', async () => { if (!C) return; try { await persist(); const t = $j('jiraToken'); if (t.value) { t.value = ''; t.placeholder = 'Token saved. Type to replace it'; } } catch (e) { toast(e.message, true); } });
   $j('jiraType').onchange = () => { C.type = $j('jiraType').value; $j('jiraEmail').classList.toggle('hidden', C.type === 'dc'); $j('jiraHelp').textContent = helpText(); };
   $j('jiraFindBtn').onclick = find;
   $j('jiraFind').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } };
@@ -81,13 +86,10 @@
     const m = $j('jiraTestMsg'); m.textContent = 'Testing…';
     try { const r = await api(jurl('/test'), { method: 'POST', body: form() }); m.textContent = r.ok ? `Connected as ${r.user}` : r.message; } catch (e) { m.textContent = e.message; }
   };
-  $j('jiraBtn').disabled = !brain;
-  // keep the button in step with "no brain yet"
-  setInterval(() => { $j('jiraBtn').disabled = !brain; }, 2000);
 
   // ---------- automatic pulls while the app is open ----------
   async function tick() {
-    if (busy || !brain || dlg.open) return;
+    if (busy || !brain || V.cur === 'jira') return;
     try {
       const s = await api(jurl());
       if (autoFailed || !s.auto || !s.boards.length || !s.hasToken) return;
@@ -96,4 +98,5 @@
     } catch {}
   }
   setTimeout(tick, 12000); setInterval(tick, 60000);
+  if (window.sbRestoreView) setTimeout(window.sbRestoreView, 400);
 })();

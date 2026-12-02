@@ -49,7 +49,6 @@
     <button id="settingsBtn" class="btn ghost icon" title="Settings"><svg><use href="#i-gear"/></svg></button>
     <button id="recPill" class="btn hidden" title="Recording in progress. Click to open"><span class="recdot"></span><span id="recTime">0:00</span></button>
     <button id="meetBtn" class="btn ghost" title="Meeting transcripts, recordings and notes"><svg><use href="#i-meet"/></svg>Meetings</button>
-    <button id="jiraBtn" class="btn ghost" title="Pull a Jira board into the brain as notes"><svg><use href="#i-jira"/></svg>Jira</button>
     <button id="toggleChat" class="btn ghost" title="Show or hide chat"><svg><use href="#i-chat"/></svg>Chat</button>
     <button id="buildBtn" class="btn primary"><svg><use href="#i-build"/></svg>Build Document</button>
   </header>
@@ -57,6 +56,7 @@
   <nav id="activity" aria-label="Sections">
     <button id="actDocs" class="act on" title="Documents: notes, files and chat" aria-label="Documents"><svg><use href="#i-docs"/></svg></button>
     <button id="actAsst" class="act" title="Assistant: recurring meetings, tasks and your daily report" aria-label="Assistant"><svg><use href="#i-assist"/></svg></button>
+    <button id="actJira" class="act" title="Jira: pull a board into the brain as notes" aria-label="Jira"><svg><use href="#i-jira"/></svg></button>
   </nav>
 
   <aside id="sidebar">
@@ -133,6 +133,32 @@
     </form>
   </section>
   <section id="assistant" class="hidden" aria-label="Assistant"></section>
+  <section id="jira" class="hidden" aria-label="Jira">
+  <div class="as-head"><h2>Jira</h2><span class="spacer"></span></div>
+  <div class="jira-body">
+  <p class="muted">Pull the tickets of a board into this brain as notes: status, assignee, description, comments and every move, plus a board summary and an activity page. They land in <code>Notes/Jira/&lt;board&gt;</code> in the Documents tab, so chat, talking points and the daily report can use them. Nothing is ever written back to Jira.</p>
+  <div id="jiraWeb" class="hidden jira-warn">Jira does not let web pages call it directly. Run the small relay on this computer (it needs only Node.js, no install): <code id="jiraRelayCmd">node scripts/jira-relay.js https://yourcompany.atlassian.net</code> then enter <code>http://localhost:4318</code> below. Your token is stored in this browser only.</div>
+  <div class="label">Connection</div>
+  <select id="jiraType"><option value="cloud">Jira Cloud (email + API token)</option><option value="dc">Jira Server / Data Center (personal access token)</option></select>
+  <input id="jiraUrl" placeholder="Jira address, e.g. https://yourcompany.atlassian.net" autocomplete="off" style="margin-top:6px">
+  <input id="jiraEmail" placeholder="Your Jira email address" autocomplete="off" style="margin-top:6px">
+  <input id="jiraToken" type="password" placeholder="API token" autocomplete="new-password" style="margin-top:6px">
+  <input id="jiraRelay" class="hidden" placeholder="Relay address, e.g. http://localhost:4318" autocomplete="off" style="margin-top:6px">
+  <p class="muted" id="jiraHelp" style="margin:6px 0 0"></p>
+  <div class="row-actions left"><button type="button" id="jiraTest" class="btn small">Test connection</button><span id="jiraTestMsg" class="muted"></span></div>
+  <div class="label" style="margin-top:16px">Boards</div>
+  <div id="jiraBoards"></div>
+  <div class="row-actions left"><input id="jiraFind" placeholder="Find a board by name, or paste its number or address" autocomplete="off" style="flex:1"><button type="button" id="jiraFindBtn" class="btn small">Find</button></div>
+  <div id="jiraFound"></div>
+  <div class="label" style="margin-top:16px">Options</div>
+  <label class="check"><span>Pull automatically while the app is open<small>Only the tickets that changed are rewritten.</small></span>
+    <select id="jiraAuto" style="width:auto;margin-left:auto"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="240">Every 4 hours</option></select></label>
+  <label class="check"><span>Activity page covers<small>How far back the Activity note goes.</small></span>
+    <select id="jiraDays" style="width:auto;margin-left:auto"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option></select></label>
+  <div id="jiraLog" class="hidden"></div>
+  <div class="row-actions"><button type="button" id="jiraFull" class="btn small" title="Re-read every ticket, not just the ones that changed">Full re-pull</button><span class="spacer"></span><button type="button" id="jiraPull" class="btn primary">Pull now</button></div>
+</div>
+</section>
 </div>
 
 <dialog id="meetDlg">
@@ -153,30 +179,7 @@
   <input type="file" id="meetAddFiles" multiple hidden>
 </dialog>
 
-<dialog id="jiraDlg">
-  <h3>Jira</h3>
-  <p class="muted">Pull the tickets of a board into this brain as notes: status, assignee, description, comments and every move, plus a board summary and an activity page. They land in <code>Notes/Jira/&lt;board&gt;</code>, so chat, talking points and the daily report can use them. Nothing is ever written back to Jira.</p>
-  <div id="jiraWeb" class="hidden jira-warn">Jira does not let web pages call it directly. Run the small relay on this computer (it needs only Node.js, no install): <code id="jiraRelayCmd">node scripts/jira-relay.js https://yourcompany.atlassian.net</code> then enter <code>http://localhost:4318</code> below. Your token is stored in this browser only.</div>
-  <div class="label">Connection</div>
-  <select id="jiraType"><option value="cloud">Jira Cloud (email + API token)</option><option value="dc">Jira Server / Data Center (personal access token)</option></select>
-  <input id="jiraUrl" placeholder="Jira address, e.g. https://yourcompany.atlassian.net" autocomplete="off" style="margin-top:6px">
-  <input id="jiraEmail" placeholder="Your Jira email address" autocomplete="off" style="margin-top:6px">
-  <input id="jiraToken" type="password" placeholder="API token" autocomplete="new-password" style="margin-top:6px">
-  <input id="jiraRelay" class="hidden" placeholder="Relay address, e.g. http://localhost:4318" autocomplete="off" style="margin-top:6px">
-  <p class="muted" id="jiraHelp" style="margin:6px 0 0"></p>
-  <div class="row-actions left"><button type="button" id="jiraTest" class="btn small">Test connection</button><span id="jiraTestMsg" class="muted"></span></div>
-  <div class="label" style="margin-top:16px">Boards</div>
-  <div id="jiraBoards"></div>
-  <div class="row-actions left"><input id="jiraFind" placeholder="Find a board by name, or paste its number or address" autocomplete="off" style="flex:1"><button type="button" id="jiraFindBtn" class="btn small">Find</button></div>
-  <div id="jiraFound"></div>
-  <div class="label" style="margin-top:16px">Options</div>
-  <label class="check"><span>Pull automatically while the app is open<small>Only the tickets that changed are rewritten.</small></span>
-    <select id="jiraAuto" style="width:auto;margin-left:auto"><option value="0">Off</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="120">Every 2 hours</option><option value="240">Every 4 hours</option></select></label>
-  <label class="check"><span>Activity page covers<small>How far back the Activity note goes.</small></span>
-    <select id="jiraDays" style="width:auto;margin-left:auto"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option></select></label>
-  <div id="jiraLog" class="hidden"></div>
-  <div class="row-actions"><button type="button" id="jiraFull" class="btn small" title="Re-read every ticket, not just the ones that changed">Full re-pull</button><span class="spacer"></span><button type="button" id="jiraClose" class="btn">Close</button><button type="button" id="jiraPull" class="btn primary">Save and pull</button></div>
-</dialog>
+
 
 <dialog id="refDlg">
   <h3>Link to a file</h3>
