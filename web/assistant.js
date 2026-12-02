@@ -342,9 +342,10 @@
         line(a.meetings.length, 'meeting', 'meetings', a.meetings.map((m) => m.folder));
         line(a.notes.length, 'note updated', 'notes updated', a.notes);
         line(a.documents.length, 'document updated', 'documents updated', a.documents);
+        if (a.jiraBoards && a.jiraBoards.length) line(new Set((a.jira || []).map((e) => e.key)).size, 'Jira ticket with activity', 'Jira tickets with activity', (a.jira || []).map((e) => `${e.key}: ${e.text}`));
         line(a.tasksDone.length, 'task completed', 'tasks completed', a.tasksDone.map((x) => x.title));
         line(a.tasksOverdue.length, 'task overdue', 'tasks overdue', a.tasksOverdue.map((x) => x.title));
-        if (!a.meetings.length && !a.notes.length && !a.documents.length && !a.tasksDone.length) act.append(h('div', 'as-warn', 'Nothing was recorded on this date, so the report would be thin. Pick another date, or add notes first.'));
+        if (!a.meetings.length && !a.notes.length && !a.documents.length && !a.tasksDone.length && !(a.jira || []).length) act.append(h('div', 'as-warn', 'Nothing was recorded on this date, so the report would be thin. Pick another date, or add notes first.'));
       } catch (e) { act.replaceChildren(h('div', 'as-warn', e.message)); }
     };
     date.onchange = () => { reportDate = date.value || todayStr(); loadAct(); }; loadAct();

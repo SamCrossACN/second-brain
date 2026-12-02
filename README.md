@@ -179,7 +179,7 @@ The **Jira** tab (third icon in the bar on the left, beside Documents and Assist
   (`Activity.md`: status moves, assignments, new tickets and comments, newest first). The dashboard is a single self-contained file you can also open in a browser or email.
 - **Pull:** later pulls only fetch tickets changed since the last one and only rewrite pages whose content changed; the dashboard is rebuilt every pull. **Full re-pull**
   re-reads everything. Optionally pull automatically every 15 minutes to 4 hours while the app is open.
-- **Used by the Assistant:** talking points read the board pages when they relate to the agenda, and the daily report includes the day's ticket movement.
+- **Used by the Assistant:** talking points read the board pages when they relate to the agenda. The daily report refreshes your boards first, then works the day's Jira activity (tickets moved, finished, new, blocked or overdue, with the comments behind them) into Progress, Risks and Coming up.
   Chat in the Documents tab does not read the Jira folder.
 - **Older versions** put these pages in `Documents/Notes/Jira`; they are moved to `Jira/` automatically the first time the brain is opened.
 - **Web edition:** Jira does not let web pages call it directly, so run the small relay on the same computer. It needs only Node.js (no `npm install`):

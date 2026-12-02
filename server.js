@@ -322,6 +322,14 @@ async function handle(req, res) {
       const fail = (message) => { emit({ type: 'error', message }); emit({ type: 'done', ok: false }); return res.end(); };
       const a = llm.check(CLAUDE_BIN); if (!a.ok) return fail(a.message);
       if (B.uiState().refNotes === '0') return fail('The daily report is built from your notes and meetings, but "Reference Notes in Output content" is turned off in Settings. Turn it on to create a report.');
+      // bring the Jira boards up to date first, so the report reflects today's tickets (best effort: the last pull is used if Jira cannot be reached)
+      try {
+        const jc = jira.load(brain);
+        if (jc.boards.length && jc.token) {
+          emit({ type: 'stage', message: 'Refreshing your Jira boards…' });
+          await jira.sync(brain, { onStage: () => {} });
+        }
+      } catch (e) { emit({ type: 'stage', message: `Could not refresh Jira (${e.message}). Using the last pull.` }); }
       const state = assistant.load(brain), act = assistant.activity(brain, date);
       B.ensureStructure(B.brainDir(brain), brain);
       const outsDir = B.safePath(brain, assistant.REPORTS, { write: true });
