@@ -539,7 +539,7 @@ async function rebuildSection(n, btn) {
     toast(`${n.name} rebuilt in ${r.seconds}s${m ? ' (' + m[0] + ')' : ''}`);
     await refreshTree();
     // an open page of the site: show the new version
-    if (cur && cur.path.startsWith(n.path + '/') && cur.kind === 'frame') { const f = $('#htmlFrame'); f.src = `/view/${enc(brain)}/${cur.path.split('/').map(enc).join('/')}?r=${Date.now()}`; }
+    if (cur && cur.path.startsWith(n.path + '/') && cur.kind === 'frame') { const f = $('#htmlFrame'); f.src = window.sbView(brain, cur.path, Date.now()); }
   } catch (e) { toast(e.message, true); }
   finally { btn.disabled = false; btn.classList.remove('busy'); lbl.textContent = label; }
 }

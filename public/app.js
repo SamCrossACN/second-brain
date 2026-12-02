@@ -111,7 +111,7 @@ async function openFile(path, force) {
     cur.kind = 'frame';
     // HTML pages run scripts, so give them an isolated origin (they cannot reach the app's data)
     if (ext === 'html') $('#htmlFrame').setAttribute('sandbox', 'allow-scripts allow-popups'); else $('#htmlFrame').removeAttribute('sandbox');
-    $('#htmlFrame').src = `/view/${enc(brain)}/${path.split('/').map(enc).join('/')}`;
+    $('#htmlFrame').src = window.sbView(brain, path);
     show('frame');
   } else {
     cur.kind = 'text';
@@ -148,7 +148,7 @@ function renderPreview() {
   editor = SBEditor.mount($('#preview'), $('#editor').value, {
     rich: cur && cur.rich, toolbar: $('#fmtbar'), refInfo, openRef, pickRef, ask, toast,
     showMenu: (x, y, items) => showMenu(x, y, items), closeMenu: () => closeCtx(),
-    imgUrl: (src) => { if (/^(https?:|data:|\/)/i.test(src)) return src; try { return `/view/${enc(brain)}` + new URL(src, 'http://x/' + dir).pathname; } catch { return src; } },
+    imgUrl: (src) => { if (/^(https?:|data:|\/)/i.test(src)) return src; try { return window.sbView(brain, decodeURIComponent(new URL(src, 'http://x/' + dir).pathname.slice(1))); } catch { return src; } },
     onFind: (r) => paintFind(r),
     onChange: (md, rich) => { $('#editor').value = md; if (cur) { cur.rich = rich || null; cur.richDirty = true; } dirty = true; setSaved('unsaved'); counts(); },
   });

@@ -8,7 +8,9 @@
     "app": "electron .",
     "dist": "node scripts/build-speech.js && node scripts/build-editor.js && electron-builder --mac dmg",
     "build:editor": "node scripts/build-editor.js",
-    "build:speech": "node scripts/build-speech.js"
+    "build:speech": "node scripts/build-speech.js",
+    "build:web": "node scripts/build-editor.js && node scripts/build-web.js",
+    "web": "node scripts/serve-web.js"
   },
   "license": "UNLICENSED",
   "private": true,

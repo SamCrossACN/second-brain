@@ -14,3 +14,6 @@ speech-compare/*.log
 speech-helper/.build/
 brains/
 build/bin/
+
+# browser edition build output (npm run build:web)
+web/

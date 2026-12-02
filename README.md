@@ -180,3 +180,14 @@ build produces nothing, the empty folder is removed again.
 
 A pinned web build is a **single item**: click it (or **Open**) to view its `index.html`; it has no folder tree there. Its files are still browsable in
 its folder under `Outputs/`.
+
+## Browser edition (no install)
+
+For computers where apps cannot be installed. The same app runs entirely in the browser (Microsoft Edge or Google Chrome): there is no server and nothing is uploaded.
+
+- **Your files:** on first open the page asks you to choose the folder that holds your brains (or a single brain folder). It reads that folder into the page and writes every change back to it, so OneDrive, Finder and the Mac app keep working on the same files. A small "Saving to folder…" badge shows when writes are pending; closing the tab while it is showing asks for confirmation.
+- **The AI:** Claude Code is not available. Under Settings → Connect to LLM, add your own Claude, OpenAI, Gemini, Azure OpenAI or OpenAI-compatible key. The key is kept in this browser only (localStorage) and calls go straight from the page to the provider, so the provider (or your company gateway) must allow requests from web pages (CORS). The Anthropic, OpenAI and Gemini APIs do.
+- **Not available in the browser:** transcribing recordings, extracting text from Word/PDF uploads (text files, VTT and SRT work), video frames, and "Rebuild" for sections that run Python. Files larger than 32 MB are kept in the folder but cannot be opened.
+- **How it works:** `npm run build:web` bundles `server.js` and `lib/` for the browser (`web-src/`): an in-memory file system stands in for `fs`, `web-src/disk.js` writes changes back through the File System Access API, and the UI's `/api/...` calls are answered in the page. HTML pages in a brain are shown from blob URLs inside the sandboxed preview frame, with links between pages handled by the shell.
+- **Run it:** `npm run build:web && npm run web`, then open http://localhost:4400. To share it, put the `web/` folder on any static host served over https (an internal site, SharePoint-style static hosting, GitHub Pages, Azure Static Web Apps). The first visit asks for the folder again each browser session because the browser only remembers it after you allow access.
+- **One thing to know:** changes made to the folder outside the page (for example by OneDrive sync or the Mac app) while the page is open are not picked up until you reload it.

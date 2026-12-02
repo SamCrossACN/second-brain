@@ -158,7 +158,7 @@ function fixImages(root) {
     const src = img.getAttribute('src') || '';
     if (/^(https?:|data:|\/)/i.test(src)) continue;
     img.setAttribute('data-src', src);
-    try { img.src = `/view/${enc(brain)}` + new URL(src, 'http://x/' + ed.dir).pathname; } catch {}
+    try { img.src = window.sbView(brain, decodeURIComponent(new URL(src, 'http://x/' + ed.dir).pathname.slice(1))); } catch {}
   }
 }
 

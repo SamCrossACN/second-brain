@@ -1,5 +1,7 @@
 // Remembers UI choices in the app's config file (via the local server) so they survive restarts and updates.
 // Same API as localStorage; loaded before everything else. The initial read is synchronous so the first paint already uses the saved values.
+// Where a file in the brain is shown from (the browser edition replaces this with its own).
+if (!window.sbView) window.sbView = (brain, rel, bust) => `/view/${encodeURIComponent(brain)}/${String(rel).split('/').map(encodeURIComponent).join('/')}${bust ? '?r=' + bust : ''}`;
 window.store = (() => {
   let data = {};
   try { const x = new XMLHttpRequest(); x.open('GET', '/api/ui-state', false); x.send(); if (x.status === 200) data = JSON.parse(x.responseText) || {}; } catch {}

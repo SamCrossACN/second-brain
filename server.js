@@ -260,7 +260,7 @@ async function handle(req, res) {
         if (r.err) return send(res, 200, { ok: false, output: lines.slice(-15).join('\n') || String(r.err.message) });
         return send(res, 200, { ok: true, seconds: Math.round((Date.now() - t0) / 100) / 10, summary: lines.filter((l) => /^Built /.test(l)).pop() || lines.pop() || 'Done', output: lines.slice(-6).join('\n') });
       }
-      return send(res, 200, { ok: false, output: 'Python 3 was not found on this Mac. Install it (xcode-select --install) or set the PYTHON environment variable.' + (last ? '\n' + last.out.trim().slice(0, 300) : '') });
+      return send(res, 200, { ok: false, output: process.env.SB_WEB ? 'Rebuilding a section runs Python, which a web browser cannot do. Use the Mac app (or run build.py on a computer that has Python) to rebuild it.' : 'Python 3 was not found on this Mac. Install it (xcode-select --install) or set the PYTHON environment variable.' + (last ? '\n' + last.out.trim().slice(0, 300) : '') });
     } finally { building.delete(brain + '/' + section); }
   }
 
@@ -548,7 +548,7 @@ function start(port = PORT) {
   });
 }
 
-module.exports = { start, B, CLAUDE_BIN };
+module.exports = { start, handle, B, CLAUDE_BIN };
 
 if (require.main === module) {
   start().then((s) => {
