@@ -23,7 +23,7 @@ Brains live in `./brains` (override with `BRAINS_DIR=/path`). Each brain:
                       generated notes (audio/video is transcribed on-device; needs macOS 26+;
                       the Meetings dialog can record from the mic)
     Outputs/          finished documents: "High Level Design.md" + ".html"
-    Index/            Files.csv and Folders.csv: the file index (generated, read-only)
+    Index/            Files.csv, Folders.csv and Links.csv: the index of the WHOLE brain (generated, read-only)
   Assistant/                     the Assistant tab
     Meetings/         one folder per recurring-meeting date: Talking points.md, transcripts, notes
     Reports/          daily reports, one folder per day
@@ -45,7 +45,7 @@ Every folder has a short code and every file in it gets an ID made of that code 
 (or set it yourself: right-click a folder → *Set Code Prefix…*). IDs are never reused: a deleted file keeps its row
 (status `deleted`), a file moved to another folder gets a new ID and keeps the old one under *Previous IDs*, and a
 rename keeps its ID. The index updates automatically when anything is created, moved, renamed or deleted, whether
-by you, by Claude, or in Finder. `Index/Files.csv` and `Index/Folders.csv` open in Excel and are meant as the data
+by you, by Claude, or in Finder. The index covers the whole brain: `Documents/`, `Brain/`, `Assistant/` and `Jira/` (paths of files outside Documents start with their folder, e.g. `Brain/Notes/x.md`). Moving a document from Documents into Brain keeps its folder code and ID, so `[[ID]]` links keep working (an ID that points into the Brain opens it in the Brain tab). `Index/Files.csv` and `Index/Folders.csv` open in Excel and are meant as the data
 source for dashboards; the source of truth is the hidden `.brain-index.json`. 
 #### Editing in Preview
 

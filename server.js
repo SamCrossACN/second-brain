@@ -382,7 +382,7 @@ async function handle(req, res) {
   if (km) {
     const brain = km[1];
     B.safePath(brain, '');
-    if (!km[2] && req.method === 'GET') return send(res, 200, { tree: B.knowledgeTree(brain) });
+    if (!km[2] && req.method === 'GET') { const idx = B.indexSummary(brain).files, ids = {}; for (const k of Object.keys(idx)) if (k.startsWith('Brain/')) ids[k] = idx[k].id; return send(res, 200, { tree: B.knowledgeTree(brain), ids }); }
     if (km[2] === 'file' && req.method === 'PUT') {
       // a document uploaded as a raw body (they can be large); text is extracted beside it so the AI can read PDFs and Word files
       let folder = String(url.searchParams.get('folder') || 'Brain').replace(/\/+$/, '');
@@ -403,6 +403,7 @@ async function handle(req, res) {
       }).catch((e) => { try { fs.rmSync(full, { force: true }); } catch {} throw e; });
       let extracted = null;
       if (!/\.(md|markdown|txt|csv|json|ya?ml|xml|html?|tsv|log)$/i.test(clean)) { try { extracted = await processUpload(brain, rel, full, ext); } catch {} }
+      B.syncIndex(brain);
       return send(res, 200, { path: rel, name: path.basename(rel), size, extracted });
     }
   }

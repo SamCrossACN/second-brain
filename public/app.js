@@ -780,6 +780,7 @@ function openRef(id) {
   const i = refInfo(id);
   if (!i) return toast(`No file has the ID ${id}`, true);
   if (i.deleted) return toast(`${id} (${i.title}) was deleted`, true);
+  if (/^Brain\//.test(i.path) && window.sbOpenBrain) return window.sbOpenBrain(i.path);
   openFile(i.path);
 }
 // turn <a data-ref> / <a href="#ref=ID"> into a labelled chip

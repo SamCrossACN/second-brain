@@ -4,7 +4,7 @@
   const $k = (id) => document.getElementById(id);
   const root = $k('knowledge'), V = window.sbViews, main = $k('knMain'), treeEl = $k('knTree');
   const TEXT = /\.(md|markdown|txt|csv|tsv|json|ya?ml|xml|log|html?|js|py|sql|ini|toml)$/i, IMG = /\.(png|jpe?g|gif|webp|svg)$/i;
-  let T = [], sel = '', filter = '', open = new Set(), loaded = '', dirty = false, preview = false, busy = false;
+  let T = [], ids = {}, sel = '', filter = '', open = new Set(), loaded = '', dirty = false, preview = false, busy = false;
   try { open = new Set(JSON.parse(store.getItem('knOpen') || '[]')); } catch {}
   const kurl = (s = '') => `/api/brains/${enc(brain)}/knowledge${s}`;
   const furl = (p) => `/api/brains/${enc(brain)}/file?path=${enc(p)}`;
@@ -20,7 +20,7 @@
   // ---------- the file tree ----------
   async function load(keep) {
     if (!brain) { T = []; treeEl.replaceChildren(el('div', 'muted', 'Create or choose a brain first.')); main.replaceChildren(); return; }
-    try { T = (await api(kurl())).tree; loaded = brain; } catch (e) { toast(e.message, true); return; }
+    try { const r = await api(kurl()); T = r.tree; ids = r.ids || {}; loaded = brain; } catch (e) { toast(e.message, true); return; }
     drawTree(); if (!keep) drawMain();
   }
   function drawTree() {
@@ -32,7 +32,7 @@
         if (!matches(n)) continue;
         const row = el('div', 'kn-row' + (n.path === sel ? ' on' : '')), isOpen = !!q || open.has(n.path);
         row.append(el('span', 'tw', n.type === 'dir' ? (isOpen ? '▾' : '▸') : ''), el('span', 'nm', (n.type === 'dir' ? '📁 ' : '') + n.name));
-        if (n.type === 'file') row.append(el('small', '', sizeOf(n.size)));
+        if (n.type === 'file') row.append(el('small', '', (ids[n.path] ? ids[n.path] + ' · ' : '') + sizeOf(n.size)));
         const ra = el('span', 'ra');
         const mk = (t, title, fn) => { const b = el('button', '', t); b.type = 'button'; b.title = title; b.onclick = (e) => { e.stopPropagation(); fn(); }; ra.append(b); };
         mk('✎', 'Rename', () => rename(n)); mk('✕', 'Delete', () => remove(n));
@@ -95,7 +95,7 @@
         el('p', '', total ? (n ? 'Choose a document on the left to read or edit it, or drop files to add them to this folder.' : 'Choose a document on the left to read or edit it.') : 'Add the documents the AI should always know about: specifications, architecture, contracts, policies, glossaries, earlier decisions. Upload PDFs, Word files, spreadsheets, text and images, or write notes. The AI reads them when it chats, builds documents, prepares talking points and writes reports.'));
       main.append(box); return;
     }
-    const head = el('div', 'kn-head'), title = el('div'); title.append(el('h3', '', n.name), el('small', '', `${n.path.replace(/^Brain\//, '')} · ${sizeOf(n.size)}`));
+    const head = el('div', 'kn-head'), title = el('div'); title.append(el('h3', '', n.name), el('small', '', `${ids[n.path] ? ids[n.path] + ' · ' : ''}${n.path.replace(/^Brain\//, '')} · ${sizeOf(n.size)}`));
     const acts = el('div', 'macts'); head.append(title, el('span', 'spacer'), acts); main.append(head);
     const body = el('div', 'kn-body'); main.append(body);
     const dl = el('a', 'btn small', 'Download'); dl.href = window.sbView(brain, n.path); dl.download = n.name; dl.target = '_blank'; dl.rel = 'noopener';
@@ -130,6 +130,9 @@
       else body.append(el('div', 'kn-empty', 'This file is stored in the Brain, but no text could be read from it, so the AI cannot use its content. Add a text or PDF version, or write the key points as a note.'));
     }
   }
+
+  // a [[ID]] that points into the Brain opens it here
+  window.sbOpenBrain = async (path) => { if (V.cur !== 'brain') V.show('brain'); sel = path; for (let p = parentOf(path); p.includes('/'); p = parentOf(p)) open.add(p); saveOpen(); await load(true); drawTree(); drawMain(); };
 
   // ---------- wiring ----------
   V.reg.brain = { open() { $('#app').classList.add('kn-on'); root.classList.remove('hidden'); load(); }, close() { $('#app').classList.remove('kn-on'); root.classList.add('hidden'); } };
