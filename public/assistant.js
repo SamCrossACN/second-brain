@@ -3,7 +3,7 @@
 (() => {
   const root = $('#assistant');
   const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const TABS = [['meetings', 'Meetings'], ['tasks', 'Tasks'], ['report', 'Daily report']];
+  const TABS = [['meetings', 'Meetings'], ['planner', 'Planner'], ['tasks', 'Tasks'], ['report', 'Daily report']];
   let S = null, tab = store.getItem('asTab') || 'meetings', loadedBrain = '', sel = null, editing = null, busy = false, saveTimer = null;
 
   // ---------- dates ----------
@@ -86,7 +86,7 @@
     if (!brain) { root.replaceChildren(h('div', 'as-empty', 'Create or choose a brain first.')); return; }
     if (!S || loadedBrain !== brain) { try { await load(); } catch (e) { root.replaceChildren(h('div', 'as-empty', e.message)); return; } }
     const body = shell();
-    ({ meetings: drawMeetings, tasks: drawTasks, report: drawReport })[tab](body);
+    ({ meetings: drawMeetings, planner: drawPlanner, tasks: drawTasks, report: drawReport })[tab](body);
   }
   // The activity bar switches between views (Documents, Assistant, Jira). Each view registers how to open and close itself.
   const V = window.sbViews = window.sbViews || { cur: 'docs', reg: {}, show(name) {
@@ -318,6 +318,163 @@
       const wrap = h('div', 'as-taskwrap'); wrap.append(row, ed); return wrap;
     }
     return row;
+  }
+
+  // =====================================================================================
+  // Planner: goals for a week or a sprint, their progress, and the Jira tickets behind them. The talking points use all of it.
+  // =====================================================================================
+  let plMode = store.getItem('plMode') === 'sprint' ? 'sprint' : 'week', plWeek = null, plSprint = store.getItem('plSprint') || '', plNewSprint = false;
+  const STATUS = [['todo', 'Not started'], ['doing', 'In progress'], ['blocked', 'Blocked'], ['done', 'Done']];
+  const CATCOL = { new: '#8a94a6', indeterminate: '#3b6fd4', done: '#2e9d6b' };
+  const mondayStr = (d) => ymd(monday(typeof d === 'string' ? parse(d) : d));
+  const range = (a, b) => { const x = parse(a), y = parse(b), o = { day: 'numeric', month: 'short' }; return `${x.toLocaleDateString(undefined, o)} – ${y.toLocaleDateString(undefined, { ...o, year: 'numeric' })}`; };
+  const tkDone = (t) => !!(t && (t.done || t.cat === 'done'));
+  // progress of a goal: its own number, or the share of linked tickets that are done when "follow tickets" is on
+  const goalPct = (g, live) => { const ts = g.jira.map((k) => live[k]).filter(Boolean); if (g.auto && ts.length) return Math.round((ts.filter(tkDone).length / ts.length) * 100); return g.status === 'done' ? 100 : g.progress; };
+  const newGoal = (title) => ({ id: uid('g'), title, notes: '', status: 'todo', progress: 0, auto: false, jira: [] });
+
+  async function drawPlanner(body) {
+    const P = S.planner || (S.planner = { weeks: {}, sprints: [] });
+    if (!plWeek) plWeek = mondayStr(new Date());
+    const wrap = h('div', 'as-single'); body.append(wrap);
+    // which list of goals are we editing?
+    let goals, period, title;
+    if (plMode === 'week') {
+      goals = P.weeks[plWeek] || (P.weeks[plWeek] = []);
+      title = `Week of ${range(plWeek, addDays(plWeek, 6))}`; period = { start: plWeek, end: addDays(plWeek, 6) };
+    } else {
+      const sorted = [...P.sprints].sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+      const today = todayStr();
+      let sp = P.sprints.find((x) => x.id === plSprint) || sorted.find((x) => x.start <= today && today <= x.end) || sorted[0];
+      if (sp) { plSprint = sp.id; goals = sp.goals; title = sp.name; period = { start: sp.start, end: sp.end }; } else goals = null;
+    }
+    const top = h('div', 'as-pl-top');
+    const modes = h('div', 'as-tabs');
+    for (const [id, label] of [['week', 'Week'], ['sprint', 'Sprint']]) { const b = h('button', 'as-tab' + (plMode === id ? ' on' : ''), label); b.type = 'button'; b.onclick = () => { plMode = id; store.setItem('plMode', id); draw(); }; modes.append(b); }
+    top.append(modes);
+    if (plMode === 'week') {
+      const nav = h('div', 'as-pl-nav');
+      nav.append(btn('‹', () => { plWeek = addDays(plWeek, -7); draw(); }, 'ghost', 'Previous week'), h('strong', '', title), btn('›', () => { plWeek = addDays(plWeek, 7); draw(); }, 'ghost', 'Next week'));
+      if (plWeek !== mondayStr(new Date())) nav.append(btn('This week', () => { plWeek = mondayStr(new Date()); draw(); }, 'ghost'));
+      top.append(nav);
+    } else {
+      const sel = document.createElement('select');
+      for (const sp of [...P.sprints].sort((a, b) => (b.start || '').localeCompare(a.start || ''))) { const o = h('option', '', `${sp.name}${sp.start ? ' (' + range(sp.start, sp.end || sp.start) + ')' : ''}`); o.value = sp.id; sel.append(o); }
+      sel.value = plSprint; sel.onchange = () => { plSprint = sel.value; store.setItem('plSprint', plSprint); draw(); };
+      top.append(sel, btn('New sprint', () => { plNewSprint = !plNewSprint; draw(); }, plNewSprint ? '' : 'primary'));
+    }
+    wrap.append(top);
+
+    // new sprint form
+    if (plMode === 'sprint' && (plNewSprint || !P.sprints.length)) {
+      const card = h('div', 'as-card'), last = [...P.sprints].sort((a, b) => (b.end || '').localeCompare(a.end || ''))[0];
+      const start = last && last.end ? mondayStr(addDays(last.end, 1)) : mondayStr(new Date());
+      const name = input(`Sprint ${P.sprints.length + 1}`), a = input(start, '', 'date'), b = input(addDays(start, 13), '', 'date');
+      const row = h('div', 'as-row2'); row.append(field('Name', name), field('Starts', a), field('Ends', b));
+      card.append(h('div', 'as-h', 'New sprint'), row, btn('Create sprint', () => {
+        if (!a.value || !b.value || b.value < a.value) { toast('Check the start and end dates', true); return; }
+        const sp = { id: uid('s'), name: name.value.trim() || 'Sprint', start: a.value, end: b.value, goals: [] };
+        // carry the previous sprint's unfinished goals forward so nothing is lost between sprints
+        P.sprints.push(sp); plSprint = sp.id; plNewSprint = false; store.setItem('plSprint', sp.id); save(); draw();
+      }, 'primary'));
+      wrap.append(card);
+      if (!goals) return;
+    }
+    if (!goals) return;
+
+    // sprint name and dates are editable in place
+    if (plMode === 'sprint') {
+      const sp = P.sprints.find((x) => x.id === plSprint), row = h('div', 'as-row2 as-pl-sp');
+      const n = input(sp.name), a = input(sp.start, '', 'date'), b = input(sp.end, '', 'date');
+      for (const [i, k] of [[n, 'name'], [a, 'start'], [b, 'end']]) i.onchange = () => { if (k === 'name') sp.name = i.value.trim() || sp.name; else if (i.value) sp[k] = i.value; save(); if (k !== 'name') draw(); };
+      row.append(field('Sprint', n), field('Starts', a), field('Ends', b), btn('Delete sprint', async () => { if (!(await confirmBox({ title: `Delete ${sp.name}?`, text: 'Its goals are deleted too.' }))) return; P.sprints = P.sprints.filter((x) => x.id !== sp.id); plSprint = ''; save(); draw(); }, 'ghost danger'));
+      wrap.append(row);
+    }
+
+    // live Jira status of every linked ticket (one request), and whether Jira is connected at all
+    let live = {}, jiraOn = false;
+    const keys = [...new Set(goals.flatMap((g) => g.jira))];
+    try { const r = await api(url('/tickets' + (keys.length ? '?keys=' + enc(keys.join(',')) : '?q='))); jiraOn = r.connected; if (keys.length) live = r.tickets; } catch {}
+    if (!jiraOn && keys.length) { try { jiraOn = (await api(url('/tickets?q='))).connected; } catch {} }
+
+    const overall = h('div', 'as-pl-sum'), bar = h('div', 'as-bar'), fill = h('i'); bar.append(fill);
+    const summarize = () => {
+      const pcts = goals.map((g) => goalPct(g, live)), avg = pcts.length ? Math.round(pcts.reduce((x, y) => x + y, 0) / pcts.length) : 0;
+      fill.style.width = avg + '%';
+      overall.replaceChildren(h('span', '', goals.length ? `${goals.filter((g) => g.status === 'done' || goalPct(g, live) === 100).length} of ${goals.length} goals done · ${avg}% overall` : 'No goals yet.'), bar);
+      if (period && period.start && period.end && goals.length) { const t = todayStr(); if (t >= period.start && t <= period.end) { const len = (parse(period.end) - parse(period.start)) / 864e5 + 1, at = (parse(t) - parse(period.start)) / 864e5 + 1; overall.append(h('small', 'muted', `Day ${Math.round(at)} of ${Math.round(len)} (${Math.round((at / len) * 100)}% of the time)`)); } }
+    };
+    wrap.append(overall);
+
+    const list = h('div', 'as-pl-goals'); wrap.append(list);
+    const add = h('form', 'as-add'), gt = input('', `Add a goal for ${plMode === 'week' ? 'this week' : 'this sprint'} and press Enter`), go = h('button', 'btn primary small', 'Add'); go.type = 'submit'; add.style.display = 'flex'; add.style.gap = '8px'; add.append(gt, go);
+    add.onsubmit = (e) => { e.preventDefault(); const t = gt.value.trim(); if (!t) return; goals.push(newGoal(t)); save(); draw(); };
+    wrap.insertBefore(add, list);
+    if (!goals.length) {
+      const prev = plMode === 'week' ? (P.weeks[addDays(plWeek, -7)] || []) : (() => { const s = [...P.sprints].filter((x) => x.id !== plSprint && x.end < (period.start || '9999')).sort((a, b) => b.end.localeCompare(a.end))[0]; return s ? s.goals : []; })();
+      const open = prev.filter((g) => g.status !== 'done' && goalPct(g, {}) < 100);
+      list.append(h('div', 'as-none', `Nothing planned yet. Add the goals you want to reach ${plMode === 'week' ? 'this week' : 'in this sprint'}, update their progress as you go, and link them to Jira tickets. The meeting talking points use them as context.`));
+      if (open.length) list.append(btn(`Carry over ${open.length} unfinished goal${open.length === 1 ? '' : 's'} from the ${plMode === 'week' ? 'week' : 'sprint'} before`, () => { for (const g of open) goals.push({ ...newGoal(g.title), notes: g.notes, jira: [...g.jira], auto: g.auto, progress: 0 }); save(); draw(); }));
+    }
+    for (const g of goals) list.append(goalCard(g, goals, live, jiraOn, summarize));
+    summarize();
+  }
+
+  function goalCard(g, goals, live, jiraOn, summarize) {
+    const card = h('div', 'as-goal ' + g.status), head = h('div', 'as-goal-h');
+    const title = input(g.title); title.className = 'as-goal-t';
+    title.onchange = () => { g.title = title.value.trim() || g.title; save(); };
+    const st = document.createElement('select'); st.className = 'as-goal-s';
+    for (const [v, l] of STATUS) { const o = h('option', '', l); o.value = v; st.append(o); } st.value = g.status;
+    const pct = h('span', 'as-goal-p'), range = document.createElement('input'); range.type = 'range'; range.min = 0; range.max = 100; range.step = 5; range.className = 'as-goal-r';
+    const paint = () => { const p = goalPct(g, live); pct.textContent = p + '%'; range.value = p; range.disabled = g.auto && g.jira.some((k) => live[k]); card.className = 'as-goal ' + g.status; card.style.setProperty('--p', p + '%'); };
+    st.onchange = () => { g.status = st.value; if (g.status === 'done') g.progress = 100; else if (g.status === 'todo' && !g.progress) g.progress = 0; else if (g.status === 'doing' && g.progress === 0) g.progress = 10; paint(); save(); summarize(); };
+    range.oninput = () => { g.progress = Number(range.value); if (g.progress === 100) { g.status = 'done'; st.value = 'done'; } else if (g.progress > 0 && g.status === 'todo') { g.status = 'doing'; st.value = 'doing'; } else if (g.status === 'done' && g.progress < 100) { g.status = 'doing'; st.value = 'doing'; } paint(); save(); summarize(); };
+    const del = btn('✕', async () => { if (!(await confirmBox({ title: 'Delete this goal?', text: g.title }))) return; goals.splice(goals.indexOf(g), 1); save(); draw(); }, 'ghost', 'Delete goal');
+    head.append(title, st, del);
+    const prog = h('div', 'as-goal-pr'); prog.append(range, pct);
+    const notes = area(g.notes, 'Notes: what "done" looks like, blockers, who is involved', 2); notes.className = 'as-goal-n'; notes.onchange = () => { g.notes = notes.value; save(); };
+    card.append(head, prog, notes);
+
+    // linked Jira tickets
+    const jr = h('div', 'as-goal-j');
+    const chips = h('div', 'as-chips');
+    const drawChips = () => {
+      chips.replaceChildren();
+      for (const k of g.jira) {
+        const t = live[k], c = h('span', 'as-tk'); const dot = h('i'); dot.style.background = t ? CATCOL[t.cat] || '#b08a2e' : '#c9ced6';
+        c.title = t ? `${k}: ${t.summary}\n${t.status}${t.assignee ? ' · ' + t.assignee : ''}` : `${k} is not on a board that has been pulled`;
+        c.append(dot, h('b', '', k), h('span', '', t ? t.status : 'not pulled'));
+        const x = h('button', '', '✕'); x.type = 'button'; x.title = 'Unlink'; x.onclick = () => { g.jira = g.jira.filter((y) => y !== k); save(); draw(); };
+        c.append(x); chips.append(c);
+      }
+    };
+    drawChips(); jr.append(chips);
+    if (jiraOn) {
+      const linkBtn = btn('Link Jira ticket', () => {
+        linkBtn.classList.add('hidden'); const box = h('div', 'as-pick'), q = input('', 'Search by key, summary or person'), res = h('div', 'as-pick-r'); box.append(q, res);
+        let timer = null;
+        const search = async () => {
+          try {
+            const r = (await api(url('/tickets?q=' + enc(q.value)))).tickets; res.replaceChildren();
+            if (!r.length) res.append(h('div', 'as-none', 'No tickets found. Pull the board on the Jira tab first.'));
+            for (const t of r) { if (g.jira.includes(t.key)) continue; const b = h('button', 'as-pick-i', ''); b.type = 'button'; const dot = h('i'); dot.style.background = CATCOL[t.cat] || '#b08a2e'; b.append(dot, h('b', '', t.key), h('span', '', t.summary), h('small', '', t.status)); b.onclick = () => { g.jira.push(t.key); live[t.key] = t; save(); draw(); }; res.append(b); }
+          } catch (e) { res.replaceChildren(h('div', 'as-warn', e.message)); }
+        };
+        q.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 200); };
+        box.append(btn('Cancel', () => { box.remove(); linkBtn.classList.remove('hidden'); }, 'ghost'));
+        jr.append(box); q.focus(); search();
+      });
+      jr.append(linkBtn);
+      if (g.jira.length) {
+        const l = h('label', 'check as-goal-a'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = g.auto;
+        const have = g.jira.map((k) => live[k]).filter(Boolean);
+        l.append(c, h('span', '', `Follow the tickets: progress is the share that are done (${have.filter(tkDone).length} of ${have.length})`));
+        c.onchange = () => { g.auto = c.checked; paint(); save(); summarize(); }; jr.append(l);
+      }
+    } else if (!g.jira.length) jr.append(h('small', 'muted', 'Connect Jira (Jira tab) and pull a board to link tickets to this goal.'));
+    card.append(jr); paint();
+    return card;
   }
 
   // =====================================================================================

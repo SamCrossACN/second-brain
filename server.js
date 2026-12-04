@@ -280,6 +280,11 @@ async function handle(req, res) {
     if (!sub && req.method === 'GET') return send(res, 200, assistant.load(brain));
     if (!sub && req.method === 'PUT') return send(res, 200, assistant.save(brain, await readBody(req)));
     if (sub === 'activity' && req.method === 'GET') return send(res, 200, assistant.activity(brain, url.searchParams.get('date') || ''));
+    if (sub === 'tickets' && req.method === 'GET') { // Jira tickets a planner goal can link to (from the boards already pulled)
+      const keys = String(url.searchParams.get('keys') || '').split(',').map((k) => k.trim()).filter(Boolean).slice(0, 300);
+      if (keys.length) return send(res, 200, { connected: jira.connected(brain), tickets: jira.lookup(brain, keys) });
+      return send(res, 200, { connected: jira.connected(brain), tickets: jira.searchTickets(brain, url.searchParams.get('q') || '') });
+    }
     if (sub === 'reports' && req.method === 'GET') {
       const dir = B.safePath(brain, assistant.REPORTS); let names = [];
       try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && fs.existsSync(path.join(dir, e.name, e.name + '.md'))).map((e) => e.name).sort().reverse(); } catch {}
