@@ -50,6 +50,8 @@ function inlineAssets(html, htmlFull, brain) {
   return html;
 }
 
+// every AI task also gets the brain's reference knowledge (the Brain tab), read-only
+const llmRun = (brain, opts) => llm.run({ ...opts, knowledgeDir: opts.noKnowledge ? null : (B.hasKnowledge(brain) ? B.knowledgeDir(brain) : null) });
 const building = new Set();
 const send = (res, status, data, type = 'application/json') => {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -177,7 +179,7 @@ async function syncOutputs(res, brain, notes, outsMap) {
 These documents in Outputs/ were built from them (or cite them), so they may now be out of date: ${outs.map((o) => `"${o}"`).join(', ')}.
 For each document: read the changed notes, then edit the document IN PLACE with the Edit tool so it reflects the changes. Make the smallest changes that do the job; keep its structure, wording, tables, headings and [[ID]] citations; do not rewrite parts the changes don't affect and do not create new files. If a document is already up to date, leave it alone. Do not modify anything under Notes/, Meetings/ or Templates/, and touch no other file in Outputs/. Do not invent facts: use "TBC" where the notes don't say. Finish with one sentence per document saying what changed (or that nothing needed to).`;
   const onEvent = (e) => emit(e); onEvent.attach = () => {};
-  try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt, onEvent }); } catch (e) { emit({ type: 'error', message: 'Could not update the connected documents: ' + e.message }); }
+  try { await llmRun(brain, { bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt, onEvent }); } catch (e) { emit({ type: 'error', message: 'Could not update the connected documents: ' + e.message }); }
   try { renderOutputs(brain, outs.map((o) => o.slice('Outputs/'.length))); } catch {}
 }
 
@@ -199,7 +201,7 @@ async function streamClaudeRun(req, res, brain, prompt, sessionKey, systemExtra,
   const onEvent = (e) => { if (e.type === 'result' && e.isError) failed = true; emit(e); };
   onEvent.attach = (c) => (child = c);
   try {
-    const { sessionId } = await llm.run({ bin: CLAUDE_BIN, cwd, prompt, sessionId: sessionKey ? getSession(brain, sessionKey) : undefined, systemExtra, onEvent });
+    const { sessionId } = await llmRun(brain, { bin: CLAUDE_BIN, cwd, prompt, sessionId: sessionKey ? getSession(brain, sessionKey) : undefined, systemExtra, onEvent });
     if (sessionKey && sessionId && !failed) setSession(brain, sessionKey, sessionId);
     finished = true;
     return true;
@@ -306,7 +308,7 @@ async function handle(req, res) {
       if (!a.ok) { emit({ type: 'error', message: a.message }); emit({ type: 'done', ok: false }); return res.end(); }
       emit({ type: 'stage', message: `Preparing talking points for "${series.name}" on ${date}` });
       let ok = true;
-      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.talkingPointsPrompt(brain, state, series, date, occ), onEvent: sub2 }); }
+      try { await llmRun(brain, { bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.talkingPointsPrompt(brain, state, series, date, occ), onEvent: sub2 }); }
       catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
       const o = assistant.occurrence(brain, series, date, false);
       emit({ type: 'done', ok: ok && !!o.talking, path: o.talking, folder: o.folder });
@@ -318,7 +320,7 @@ async function handle(req, res) {
       const a = llm.check(CLAUDE_BIN); if (!a.ok) throw B.httpError(400, a.message);
       let text = '', final = '';
       const onEvent = (e) => { if (e.type === 'text') text += e.text; else if (e.type === 'result' && e.text) final = e.text; }; onEvent.attach = () => {};
-      await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.extractTasksPrompt(assistant.load(brain), folder), onEvent, rules: { denyWrite: true } });
+      await llmRun(brain, { bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.extractTasksPrompt(assistant.load(brain), folder), onEvent, rules: { denyWrite: true } });
       return send(res, 200, { items: assistant.parseItems(final || text) });
     }
     if (sub === 'daily-report' && req.method === 'POST') {
@@ -345,7 +347,7 @@ async function handle(req, res) {
       fs.mkdirSync(B.safePath(brain, outDirRel, { write: true }), { recursive: true });
       emit({ type: 'stage', message: `Writing the daily report for ${date}: ${act.meetings.length} meeting(s), ${act.notes.length} note(s), ${act.documents.length} document(s), ${(act.jira || []).length} Jira change(s), ${act.tasksDone.length} task(s) done` });
       let ok = true;
-      try { await llm.run({ bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.dailyReportPrompt(state, act, outPath, { audience, instructions }), onEvent: sub2 }); }
+      try { await llmRun(brain, { bin: CLAUDE_BIN, cwd: B.brainRoot(brain), systemExtra: assistant.SYSTEM_EXTRA, prompt: assistant.dailyReportPrompt(state, act, outPath, { audience, instructions }), onEvent: sub2 }); }
       catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
       if (!fs.existsSync(B.safePath(brain, outPath))) { ok = false; try { fs.rmdirSync(B.safePath(brain, outDirRel, { write: true })); } catch {} }
       if (ok) { try { renderBeside(brain, outPath); } catch {} }
@@ -372,6 +374,36 @@ async function handle(req, res) {
         emit({ type: 'done', ok: true, results });
       } catch (e) { emit({ type: 'error', message: e.message }); emit({ type: 'done', ok: false }); }
       return res.end();
+    }
+  }
+
+  // ---- Brain tab: the project's reference documents (Brain/ in the brain folder) ----
+  const km = p.match(/^\/api\/brains\/([^/]+)\/knowledge(?:\/(file))?$/);
+  if (km) {
+    const brain = km[1];
+    B.safePath(brain, '');
+    if (!km[2] && req.method === 'GET') return send(res, 200, { tree: B.knowledgeTree(brain) });
+    if (km[2] === 'file' && req.method === 'PUT') {
+      // a document uploaded as a raw body (they can be large); text is extracted beside it so the AI can read PDFs and Word files
+      let folder = String(url.searchParams.get('folder') || 'Brain').replace(/\/+$/, '');
+      if (!/^Brain(\/[^.][^/]*)*$/.test(folder) || folder.includes('..')) throw B.httpError(400, 'Choose a folder inside Brain');
+      fs.mkdirSync(B.safePath(brain, folder, { write: true }), { recursive: true });
+      const clean = path.basename(String(url.searchParams.get('name') || '')).replace(/[^\w.\- ()]+/g, '_').replace(/^\.+/, '_').slice(0, 120) || 'file';
+      const ext = path.extname(clean), stem = path.basename(clean, ext);
+      let rel = `${folder}/${clean}`, n = 1;
+      while (fs.existsSync(B.safePath(brain, rel, { write: true }))) rel = `${folder}/${stem} (${++n})${ext}`;
+      const full = B.safePath(brain, rel, { write: true });
+      let size = 0;
+      const MAX = 2 * 1024 ** 3;
+      await new Promise((resolve, reject) => {
+        const out = fs.createWriteStream(full);
+        req.on('data', (c) => { size += c.length; if (size > MAX) { req.destroy(); out.destroy(); reject(B.httpError(413, 'File is larger than 2 GB')); } });
+        req.on('error', reject); out.on('error', reject); out.on('finish', resolve);
+        req.pipe(out);
+      }).catch((e) => { try { fs.rmSync(full, { force: true }); } catch {} throw e; });
+      let extracted = null;
+      if (!/\.(md|markdown|txt|csv|json|ya?ml|xml|html?|tsv|log)$/i.test(clean)) { try { extracted = await processUpload(brain, rel, full, ext); } catch {} }
+      return send(res, 200, { path: rel, name: path.basename(rel), size, extracted });
     }
   }
 
@@ -486,6 +518,7 @@ When done, reply with two or three sentences: what you wrote and any gaps (for e
         if (B.isProtected(rel)) throw B.httpError(400, 'That is part of the brain\'s fixed structure and cannot be deleted');
         if (!fs.existsSync(full)) throw B.httpError(404, 'Not found');
         fs.rmSync(full, { recursive: true });
+        for (const suf of ['.extracted.txt', '.frames']) { try { fs.rmSync(full + suf, { recursive: true, force: true }); } catch {} }
         rmRich(brain, rel);
         B.syncIndex(brain);
         return send(res, 200, { ok: true });
@@ -513,7 +546,7 @@ When done, reply with two or three sentences: what you wrote and any gaps (for e
       for (const [x, y] of [[richFile(brain, from), richFile(brain, to)], [richDir(brain, from), richDir(brain, to)]]) { try { if (fs.existsSync(x) && !fs.existsSync(y)) { fs.mkdirSync(path.dirname(y), { recursive: true }); if (action === 'move') fs.renameSync(x, y); else fs.cpSync(x, y, { recursive: true }); } } catch {} }
       // keep an attachment's extracted text / video frames next to it
       for (const suf of ['.extracted.txt', '.frames']) if (fs.existsSync(a + suf) && !fs.existsSync(b + suf)) doIt(a + suf, b + suf);
-      if (action === 'move') B.indexMoved(brain, from, to); else B.syncIndex(brain); // renames keep IDs, moves between folders get new ones
+      if (action === 'move' && !/^(Brain|Assistant|Jira)\//.test(from + '') && !/^(Brain|Assistant|Jira)\//.test(to + '')) B.indexMoved(brain, from, to); else B.syncIndex(brain); // renames keep IDs, moves between folders get new ones
       return send(res, 200, { ok: true });
     }
 
@@ -608,7 +641,7 @@ When done, reply with one or two sentences summarising what you wrote and the ma
       sub.attach = () => {};
       let ok = true;
       try {
-        const { code } = await llm.run({ bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt, onEvent: sub, rules: useNotes ? {} : { denyRead: ['Notes/', 'Meetings/'], allowRead: reference ? [reference] : [] } });
+        const { code } = await llmRun(brain, { noKnowledge: !useNotes, bin: CLAUDE_BIN, cwd: B.brainDir(brain), prompt, onEvent: sub, rules: useNotes ? {} : { denyRead: ['Notes/', 'Meetings/'], allowRead: reference ? [reference] : [] } });
         if (!fs.existsSync(B.safePath(brain, outPath))) { ok = false; emit({ type: 'error', message: `No document was produced (exit ${code})` }); }
       } catch (e) { ok = false; emit({ type: 'error', message: e.message }); }
       if (!ok) { try { fs.rmdirSync(B.safePath(brain, outDirRel, { write: true })); } catch {} } // nothing was written: do not leave an empty folder behind
